@@ -377,3 +377,11 @@ pub fn try_borrow_env(env: &EnvRef) -> Result<std::cell::Ref<'_, Env>, Error> {
         .map_err(|_| Error::new("unable to borrow reference to runtime environment"))?;
     Ok(env)
 }
+
+/// Convenience wrapped around `Rc::try_borrow_mut()`.
+pub fn try_borrow_mut_env(env: &EnvRef) -> Result<std::cell::RefMut<'_, Env>, Error> {
+    let env = env
+        .try_borrow_mut()
+        .map_err(|_| Error::new("unable to borrow reference to runtime environment"))?;
+    Ok(env)
+}

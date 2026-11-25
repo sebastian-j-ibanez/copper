@@ -6,7 +6,7 @@
 
 use std::rc::Rc;
 
-use crate::env::EnvRef;
+use crate::env::{Env, EnvRef, try_borrow_mut_env};
 use crate::error::Error;
 use crate::types::{BOOLEAN_FALSE_STR, BOOLEAN_TRUE_STR, Expr, Number, Pair, Parameter, Vector};
 use crate::{macros, types};
@@ -33,6 +33,8 @@ enum Node {
     Set(Set),
     Quasiquote(Quasiquote),
     Begin(Begin),
+    Let(Let),
+    LetBinding(LetBinding),
 }
 
 #[derive(Debug, Clone)]
@@ -95,6 +97,23 @@ enum ContainerType {
 struct Begin {
     body_expr: Vec<Expr>,
     env: EnvRef,
+    next: Cont,
+}
+
+#[derive(Debug, Clone)]
+struct Let {
+    params: Vec<(String, Expr)>,
+    body_expr: Vec<Expr>,
+    outer_env: EnvRef,
+    local_env: EnvRef,
+    next: Cont,
+}
+
+/// Used to insert parameter bindings in the let local env.
+#[derive(Debug, Clone)]
+struct LetBinding {
+    name: String,
+    local_env: EnvRef,
     next: Cont,
 }
 
@@ -227,13 +246,47 @@ impl Node {
         };
         Ok((first, Node::Begin(b)))
     }
+
+    fn let_from(args: &[Expr], env: EnvRef, next: Cont) -> Result<(Expr, Node), Error> {
+        let (params, first_body_expr, rest_body_expr) = match args {
+            [Expr::Pair(bindings), body_expressions @ ..] if !body_expressions.is_empty() => {
+                let mut params = Vec::new();
+                for binding in bindings.iter() {
+                    match binding {
+                        Expr::Pair(b) => {
+                            let items: Vec<Expr> = b.iter().collect();
+                            match items.as_slice() {
+                                [Expr::Symbol(s), val_expr] => {
+                                    params.push((s.clone(), val_expr.clone()));
+                                }
+                                _ => return Err(Error::new("ill-formed special form")),
+                            }
+                        }
+                        _ => return Err(Error::new("ill-formed special form")),
+                    }
+                }
+                (params, Expr::Null, body_expressions)
+            }
+            [Expr::Null, body @ ..] if !body.is_empty() => (Vec::new(), Expr::Null, body),
+            _ => return Err(Error::new("ill-formed special form")),
+        };
+        let local_env = Env::local_env(env.clone());
+        let l = Let {
+            params,
+            body_expr: rest_body_expr.to_vec(),
+            outer_env: env,
+            local_env,
+            next,
+        };
+        Ok((first_body_expr, Node::Let(l)))
+    }
 }
 
 /// Parse s-expression, evaluate it, and return result.
 pub fn parse_and_eval(expr: String, env: EnvRef) -> Result<Expr, Error> {
     let tokens = tokenize(expr);
     let (parsed_exp, _) = parse(&tokens)?;
-    let evaled_exp = eval(&parsed_exp, env.clone())?;
+    let evaled_exp = eval(&parsed_exp, env)?;
     Ok(evaled_exp)
 }
 
@@ -281,6 +334,8 @@ pub fn eval(expr: &Expr, env: EnvRef) -> Result<Expr, Error> {
                 Node::Set(set) => eval_set(set, value)?,
                 Node::Quasiquote(qq) => eval_quasiquote(qq, value)?,
                 Node::Begin(b) => eval_begin(b, value)?,
+                Node::Let(l) => eval_let(l, value)?,
+                Node::LetBinding(lb) => eval_let_binding(lb, value)?,
             },
             State::Return(value, None) => return Ok(value),
         };
@@ -317,6 +372,10 @@ fn eval_pair(first: &Expr, args: &[Expr], env: EnvRef, next: Cont) -> Result<Sta
             "begin" => {
                 let (expr, begin_node) = Node::begin_from(args, env.clone(), next)?;
                 return Ok(State::new_eval(expr.clone(), env, begin_node));
+            }
+            "let" => {
+                let (expr, node) = Node::let_from(args, env.clone(), next)?;
+                return Ok(State::new_eval(expr, env, node));
             }
             _ => {}
         }
@@ -418,7 +477,7 @@ fn eval_if(if_node: &If, case: Expr) -> State {
             if let Some(expr) = if_node.else_branch.clone() {
                 State::Eval(expr, if_node.env.clone(), if_node.next.clone())
             } else {
-                State::Return(Expr::Void(), None)
+                State::Return(Expr::Void(), if_node.next.clone())
             }
         }
         _ => State::Eval(
@@ -493,9 +552,73 @@ fn eval_begin(b: &Begin, expr: Expr) -> Result<State, Error> {
         });
         State::Eval(next_expr, b.env.clone(), Some(Rc::new(next_begin)))
     } else {
-        State::Eval(expr, b.env.clone(), b.next.clone())
+        State::Return(expr, b.next.clone())
     };
+
     Ok(state)
+}
+
+fn eval_let(l: &Let, _value: Expr) -> Result<State, Error> {
+    let state = if !l.params.is_empty() {
+        let (first, rest) = l
+            .params
+            .split_first()
+            .ok_or(Error::new("ill-formed syntax in let"))?;
+
+        // New Let node without the first parameter.
+        let new_l = Let {
+            params: rest.to_vec(),
+            body_expr: l.body_expr.clone(),
+            outer_env: l.outer_env.clone(),
+            local_env: l.local_env.clone(),
+            next: l.next.clone(),
+        };
+
+        // Node to insert evaluated expression in local_env.
+        let let_binding_node = LetBinding {
+            name: first.0.clone(),
+            local_env: new_l.local_env.clone(),
+            next: Some(Rc::new(Node::Let(new_l.clone()))),
+        };
+
+        // Eval value with outer_env
+        State::new_eval(
+            first.1.clone(),
+            new_l.outer_env.clone(),
+            Node::LetBinding(let_binding_node),
+        )
+    } else {
+        if !l.body_expr.is_empty() {
+            let (first, rest) = l
+                .body_expr
+                .split_first()
+                .ok_or(Error::new("ill-formed syntax in let"))?;
+
+            let begin_node = Begin {
+                body_expr: rest.to_vec(),
+                env: l.local_env.clone(),
+                next: l.next.clone(),
+            };
+
+            // Eval body expressions in a "begin" construct.
+            State::new_eval(first.clone(), l.local_env.clone(), Node::Begin(begin_node))
+        } else {
+            State::Return(Expr::Null, l.next.clone())
+        }
+    };
+
+    Ok(state)
+}
+
+fn eval_let_binding(lb: &LetBinding, value: Expr) -> Result<State, Error> {
+    let mut borrowed_env = try_borrow_mut_env(&lb.local_env)?;
+    borrowed_env.insert_expr(&lb.name, value);
+
+    Ok(State::Eval(
+        Expr::Null,
+        lb.local_env.clone(),
+        lb.next.clone(),
+    ))
 }
 
 /// Inspect the next pending element, or finish the container if none remain.
