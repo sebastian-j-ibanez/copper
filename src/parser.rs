@@ -34,7 +34,9 @@ enum Node {
     Quasiquote(Quasiquote),
     Begin(Begin),
     Let(Let),
-    LetBinding(LetBinding),
+    LetBinding(LetBindingEval),
+    LetStar(LetStar),
+    LetStarBinding(LetStarBinding),
 }
 
 #[derive(Debug, Clone)]
@@ -109,9 +111,37 @@ struct Let {
     next: Cont,
 }
 
-/// Used to insert parameter bindings in the let local env.
+/// Evaluate and collect parameters and their values.
 #[derive(Debug, Clone)]
-struct LetBinding {
+struct LetBindingEval {
+    name: String,
+    params: Vec<(String, Expr)>,
+    evaluated_expr: Vec<(String, Expr)>,
+    local_env: EnvRef,
+    outer_env: EnvRef,
+    next: Cont,
+}
+
+/// Insert parameters and their values into the local env.
+#[derive(Debug, Clone)]
+struct LetBindingInsert {
+    name: String,
+    params: Vec<(String, Expr)>,
+    local_env: EnvRef,
+    next: Cont,
+}
+
+#[derive(Debug, Clone)]
+struct LetStar {
+    params: Vec<(String, Expr)>,
+    body_expr: Vec<Expr>,
+    outer_env: EnvRef,
+    local_env: EnvRef,
+    next: Cont,
+}
+
+#[derive(Debug, Clone)]
+struct LetStarBinding {
     name: String,
     local_env: EnvRef,
     next: Cont,
@@ -277,6 +307,7 @@ impl Node {
             outer_env: env,
             local_env,
             next,
+            evaluated_params: todo!(),
         };
         Ok((first_body_expr, Node::Let(l)))
     }
@@ -336,6 +367,8 @@ pub fn eval(expr: &Expr, env: EnvRef) -> Result<Expr, Error> {
                 Node::Begin(b) => eval_begin(b, value)?,
                 Node::Let(l) => eval_let(l, value)?,
                 Node::LetBinding(lb) => eval_let_binding(lb, value)?,
+                Node::LetStar(ls) => eval_let_star(ls, value)?,
+                Node::LetStarBinding(lsb) => eval_let_star_binding(lsb, value)?,
             },
             State::Return(value, None) => return Ok(value),
         };
@@ -568,6 +601,9 @@ fn eval_let(l: &Let, _value: Expr) -> Result<State, Error> {
         // New Let node without the first parameter.
         let new_l = Let {
             params: rest.to_vec(),
+            // TODO: I think I'm overthinking this and can just have a "evaluated_expr"
+            // Vec in Let to collect the evaluated parameter values.
+            // evaluated_expr: ,
             body_expr: l.body_expr.clone(),
             outer_env: l.outer_env.clone(),
             local_env: l.local_env.clone(),
@@ -575,9 +611,11 @@ fn eval_let(l: &Let, _value: Expr) -> Result<State, Error> {
         };
 
         // Node to insert evaluated expression in local_env.
-        let let_binding_node = LetBinding {
+        let let_binding_node = LetBindingEval {
             name: first.0.clone(),
+            params: todo!(),
             local_env: new_l.local_env.clone(),
+            outer_env: new_l.outer_env.clone(),
             next: Some(Rc::new(Node::Let(new_l.clone()))),
         };
 
@@ -610,7 +648,7 @@ fn eval_let(l: &Let, _value: Expr) -> Result<State, Error> {
     Ok(state)
 }
 
-fn eval_let_binding(lb: &LetBinding, value: Expr) -> Result<State, Error> {
+fn eval_let_binding(lb: &LetBindingEval, value: Expr) -> Result<State, Error> {
     let mut borrowed_env = try_borrow_mut_env(&lb.local_env)?;
     borrowed_env.insert_expr(&lb.name, value);
 
@@ -618,6 +656,69 @@ fn eval_let_binding(lb: &LetBinding, value: Expr) -> Result<State, Error> {
         Expr::Null,
         lb.local_env.clone(),
         lb.next.clone(),
+    ))
+}
+
+fn eval_let_star(ls: &LetStar, value: Expr) -> Result<State, Error> {
+    let state = if !ls.params.is_empty() {
+        let (first, rest) = ls
+            .params
+            .split_first()
+            .ok_or(Error::new("ill-formed syntax in let"))?;
+
+        // New Let node without the first parameter.
+        let new_l = LetStar {
+            params: rest.to_vec(),
+            body_expr: ls.body_expr.clone(),
+            outer_env: ls.outer_env.clone(),
+            local_env: ls.local_env.clone(),
+            next: ls.next.clone(),
+        };
+
+        // Node to insert evaluated expression in local_env.
+        let let_binding_node = LetStarBinding {
+            name: first.0.clone(),
+            local_env: new_l.local_env.clone(),
+            next: Some(Rc::new(Node::LetStar(new_l.clone()))),
+        };
+
+        // Eval value with outer_env
+        State::new_eval(
+            first.1.clone(),
+            new_l.outer_env.clone(),
+            Node::LetStarBinding(let_binding_node),
+        )
+    } else {
+        if !ls.body_expr.is_empty() {
+            let (first, rest) = ls
+                .body_expr
+                .split_first()
+                .ok_or(Error::new("ill-formed syntax in let"))?;
+
+            let begin_node = Begin {
+                body_expr: rest.to_vec(),
+                env: ls.local_env.clone(),
+                next: ls.next.clone(),
+            };
+
+            // Eval body expressions in a "begin" construct.
+            State::new_eval(first.clone(), ls.local_env.clone(), Node::Begin(begin_node))
+        } else {
+            State::Return(Expr::Null, ls.next.clone())
+        }
+    };
+
+    Ok(state)
+}
+
+fn eval_let_star_binding(lsb: &LetStarBinding, value: Expr) -> Result<State, Error> {
+    let mut borrowed_env = try_borrow_mut_env(&lsb.local_env)?;
+    borrowed_env.insert_expr(&lsb.name, value);
+
+    Ok(State::Eval(
+        Expr::Null,
+        lsb.local_env.clone(),
+        lsb.next.clone(),
     ))
 }
 
