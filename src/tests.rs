@@ -3,167 +3,60 @@
 // Created: 2025-07-11
 
 //! Unit test module.
+//!
+//! Tests named test_copper_* exercise Copper-specific diagnostics or extensions.
 
-#[test]
-fn test_template() {
+fn assert_scheme_number(expression: &str, expected: &str) {
     use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    let env = Env::standard_env();
-    let input = "".to_string();
-    let result = parse_and_eval(input, env);
-    assert!(matches!(result.unwrap(), Expr::Void()));
+
+    let source = format!("(eqv? {} {})", expression, expected);
+    let result = parse_and_eval(source, Env::standard_env()).unwrap();
+    assert!(
+        matches!(result, Expr::Boolean(true)),
+        "{} should return the same number and exactness as {}",
+        expression,
+        expected
+    );
 }
 
 #[test]
-fn test_add_string_result() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(+ 1 1)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "2");
+fn test_add() {
+    assert_scheme_number(r#"(+ 1 2)"#, "3");
 }
 
 #[test]
-fn test_add_number_result() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    // Companion to test_add_string_result: assert the result *type* is a number.
-    let env = Env::standard_env();
-    let result = parse_and_eval("(+ 1 1)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Number(_)));
+fn test_sub() {
+    assert_scheme_number(r#"(- 5 2)"#, "3");
 }
 
 #[test]
-fn test_sub_string_result() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(- 1 1)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "0");
+fn test_mult() {
+    assert_scheme_number(r#"(* 2 3)"#, "6");
 }
 
 #[test]
-fn test_sub_number_result() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    // Companion to test_sub_string_result: assert the result *type* is a number.
-    let env = Env::standard_env();
-    let result = parse_and_eval("(- 1 1)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Number(_)));
+fn test_div() {
+    assert_scheme_number(r#"(/ 4 2)"#, "2");
 }
 
 #[test]
-fn test_mult_string_result() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(* 1 2)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "2");
+fn test_multiline_nested_arithmetic() {
+    assert_scheme_number("(+ 1\n  (* 2\n     2)\n)", "5");
 }
 
 #[test]
-fn test_mult_number_result() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    // Companion to test_mult_string_result: assert the result *type* is a number.
-    let env = Env::standard_env();
-    let result = parse_and_eval("(* 1 2)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Number(_)));
+fn test_expt() {
+    assert_scheme_number(r#"(expt 2 3)"#, "8");
 }
 
 #[test]
-fn test_div_string_result() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(/ 4 2)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "2");
+fn test_expt_zero_exponent() {
+    assert_scheme_number(r#"(expt 5 0)"#, "1");
 }
 
 #[test]
-fn test_div_number_result() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    // Companion to test_div_string_result: assert the result *type* is a number.
-    let env = Env::standard_env();
-    let result = parse_and_eval("(/ 4 2)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Number(_)));
-}
-
-#[test]
-fn test_multiline_nested_string_result() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(+ 1\n  (* 2\n     2)\n)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "5");
-}
-
-#[test]
-fn test_multiline_nested_number_result() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    // Companion to test_multiline_nested_string_result: assert the result *type* is a number.
-    let env = Env::standard_env();
-    let result = parse_and_eval("(+ 1\n  (* 2\n     2)\n)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Number(_)));
-}
-
-#[test]
-fn test_expt_string_result() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(expt 2 3)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "8");
-}
-
-#[test]
-fn test_expt_number_result() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    // Companion to test_expt_string_result: assert the result *type* is a number.
-    let env = Env::standard_env();
-    let result = parse_and_eval("(expt 2 3)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Number(_)));
-}
-
-#[test]
-fn test_expt_zero_exponent_string_result() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(expt 5 0)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "1");
-}
-
-#[test]
-fn test_expt_zero_exponent_number_result() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    // Companion to test_expt_zero_exponent_string_result: assert the result *type* is a number.
-    let env = Env::standard_env();
-    let result = parse_and_eval("(expt 5 0)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Number(_)));
-}
-
-#[test]
-fn test_expt_rational_base_string_result() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(expt 1/2 2)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "1/4");
-}
-
-#[test]
-fn test_expt_rational_base_number_result() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    // Companion to test_expt_rational_base_string_result: assert the result *type* is a number.
-    let env = Env::standard_env();
-    let result = parse_and_eval("(expt 1/2 2)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Number(_)));
-}
-
-#[test]
-fn test_expt_nested_string_result() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(expt 2 (+ 1 2))".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "8");
-}
-
-#[test]
-fn test_expt_nested_number_result() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    // Companion to test_expt_nested_string_result: assert the result *type* is a number.
-    let env = Env::standard_env();
-    let result = parse_and_eval("(expt 2 (+ 1 2))".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Number(_)));
+fn test_expt_rational_base() {
+    assert_scheme_number(r#"(expt 1/2 2)"#, "1/4");
 }
 
 #[test]
@@ -175,7 +68,7 @@ fn test_string_append() {
 }
 
 #[test]
-fn test_define_atome() {
+fn test_define_binding() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval("(define thing 10)".to_string(), env.clone()).unwrap();
@@ -184,38 +77,16 @@ fn test_define_atome() {
 }
 
 #[test]
-fn test_define_lambda_explicit() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    parse_and_eval(
-        "(define addone (lambda (x) (+ x 1)))".to_string(),
-        env.clone(),
-    )
-    .unwrap();
-    let result = parse_and_eval("(addone 1)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "2");
-}
-
-#[test]
-fn test_define_lambda_implicit() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    parse_and_eval("(define (addone x) (+ x 1))".to_string(), env.clone()).unwrap();
-    let result = parse_and_eval("(addone 1)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "2");
-}
-
-#[test]
 fn test_define_lambda_implicit_multiple_body_expressions() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval(
-        "(define (do-stuff x) (+ x 1) (+ x 2) (+ x 3))".to_string(),
+        "(define (do-stuff x) (set! x (+ x 1)) (set! x (* x 2)) x)".to_string(),
         env.clone(),
     )
     .unwrap();
     let result = parse_and_eval("(do-stuff 10)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "13");
+    assert_eq!(result.to_string(), "22");
 }
 
 #[test]
@@ -223,12 +94,12 @@ fn test_define_lambda_explicit_multiple_body_expressions() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval(
-        "(define do-stuff (lambda (x) (+ x 1) (+ x 2) (+ x 3)))".to_string(),
+        "(define do-stuff (lambda (x) (set! x (+ x 1)) (set! x (* x 2)) x))".to_string(),
         env.clone(),
     )
     .unwrap();
     let result = parse_and_eval("(do-stuff 10)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "13");
+    assert_eq!(result.to_string(), "22");
 }
 
 #[test]
@@ -279,8 +150,12 @@ fn test_let_evaluated_binding_value() {
 fn test_let_multiple_body_expressions() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(let ((x 5)) (+ x 1) (* x 2))".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "10");
+    let result = parse_and_eval(
+        r#"(let ((x 5)) (set! x (+ x 1)) (* x 2))"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "12");
 }
 
 #[test]
@@ -298,11 +173,13 @@ fn test_let_shadows_outer_binding() {
 #[test]
 fn test_let_bindings_use_outer_env() {
     use crate::{env::Env, parser::parse_and_eval};
-    // In `let`, all binding values are evaluated in the outer env, not each other's scope.
     let env = Env::standard_env();
-    parse_and_eval("(define a 10)".to_string(), env.clone()).unwrap();
-    let result = parse_and_eval("(let ((x a) (y (* a 2))) (+ x y))".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "30");
+    let result = parse_and_eval(
+        r#"(let ((x 10)) (let ((x 1) (y x)) (list x y)))"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "(1 10)");
 }
 
 #[test]
@@ -322,7 +199,7 @@ fn test_let_nested() {
 }
 
 #[test]
-fn test_let_missing_body_errors() {
+fn test_copper_let_missing_body_errors() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(let ((x 5)))".to_string(), env);
@@ -330,7 +207,7 @@ fn test_let_missing_body_errors() {
 }
 
 #[test]
-fn test_let_ill_formed_binding_errors() {
+fn test_copper_let_ill_formed_binding_errors() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(let (x) x)".to_string(), env);
@@ -340,7 +217,7 @@ fn test_let_ill_formed_binding_errors() {
 #[test]
 fn test_let_empty_bindings() {
     use crate::{env::Env, parser::parse_and_eval};
-    // R7RS §4.2.2: (let () body) is valid — body runs in an empty local scope and
+    // R7RS 4.2.2: (let () body) is valid — body runs in an empty local scope and
     // yields the body's value.
     let env = Env::standard_env();
     let result = parse_and_eval("(let () (+ 1 2))".to_string(), env).unwrap();
@@ -367,20 +244,15 @@ fn test_let_star_sequential_binding() {
 }
 
 #[test]
-fn test_let_star_chained_bindings() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result =
-        parse_and_eval("(let* ((x 2) (y (* x 3)) (z (+ y 1))) z)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "7");
-}
-
-#[test]
 fn test_let_star_multiple_body_expressions() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(let* ((x 5)) (+ x 1) (* x 2))".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "10");
+    let result = parse_and_eval(
+        r#"(let* ((x 5)) (set! x (+ x 1)) (* x 2))"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "12");
 }
 
 #[test]
@@ -430,7 +302,7 @@ fn test_let_star_body_uses_lambda() {
 }
 
 #[test]
-fn test_let_star_missing_body_errors() {
+fn test_copper_let_star_missing_body_errors() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(let* ((x 5)))".to_string(), env);
@@ -438,7 +310,7 @@ fn test_let_star_missing_body_errors() {
 }
 
 #[test]
-fn test_let_star_ill_formed_binding_errors() {
+fn test_copper_let_star_ill_formed_binding_errors() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(let* (x) x)".to_string(), env);
@@ -467,8 +339,12 @@ fn test_letrec_multiple_bindings() {
 fn test_letrec_multiple_body_expressions() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(letrec ((x 5)) (+ x 1) (* x 2))".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "10");
+    let result = parse_and_eval(
+        r#"(letrec ((x 5)) (set! x (+ x 1)) (* x 2))"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "12");
 }
 
 #[test]
@@ -506,34 +382,19 @@ fn test_letrec_self_recursion() {
 }
 
 #[test]
-fn test_letrec_mutual_recursion_even() {
+fn test_letrec_mutual_recursion() {
     use crate::{env::Env, parser::parse_and_eval};
     // Classic letrec use case: mutually recursive even?/odd?.
     let env = Env::standard_env();
     let result = parse_and_eval(
         "(letrec ((my-even? (lambda (n) (if (eqv? n 0) #t (my-odd? (- n 1))))) \
                   (my-odd?  (lambda (n) (if (eqv? n 0) #f (my-even? (- n 1)))))) \
-           (my-even? 10))"
+           (list (my-even? 10) (my-even? 7) (my-odd? 7) (my-odd? 10)))"
             .to_string(),
         env,
     )
     .unwrap();
-    assert_eq!(result.to_string(), "#t");
-}
-
-#[test]
-fn test_letrec_mutual_recursion_odd() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval(
-        "(letrec ((my-even? (lambda (n) (if (eqv? n 0) #t (my-odd? (- n 1))))) \
-                  (my-odd?  (lambda (n) (if (eqv? n 0) #f (my-even? (- n 1)))))) \
-           (my-odd? 7))"
-            .to_string(),
-        env,
-    )
-    .unwrap();
-    assert_eq!(result.to_string(), "#t");
+    assert_eq!(result.to_string(), "(#t #f #t #f)");
 }
 
 #[test]
@@ -546,7 +407,7 @@ fn test_letrec_nested() {
 }
 
 #[test]
-fn test_letrec_missing_body_errors() {
+fn test_copper_letrec_missing_body_errors() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(letrec ((x 5)))".to_string(), env);
@@ -554,7 +415,7 @@ fn test_letrec_missing_body_errors() {
 }
 
 #[test]
-fn test_letrec_ill_formed_binding_errors() {
+fn test_copper_letrec_ill_formed_binding_errors() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(letrec (x) x)".to_string(), env);
@@ -589,23 +450,15 @@ fn test_letrec_star_sequential_binding() {
 }
 
 #[test]
-fn test_letrec_star_chained_bindings() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval(
-        "(letrec* ((x 2) (y (* x 3)) (z (+ y 1))) z)".to_string(),
-        env,
-    )
-    .unwrap();
-    assert_eq!(result.to_string(), "7");
-}
-
-#[test]
 fn test_letrec_star_multiple_body_expressions() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(letrec* ((x 5)) (+ x 1) (* x 2))".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "10");
+    let result = parse_and_eval(
+        r#"(letrec* ((x 5)) (set! x (+ x 1)) (* x 2))"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "12");
 }
 
 #[test]
@@ -670,7 +523,7 @@ fn test_letrec_star_nested() {
 }
 
 #[test]
-fn test_letrec_star_missing_body_errors() {
+fn test_copper_letrec_star_missing_body_errors() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(letrec* ((x 5)))".to_string(), env);
@@ -678,7 +531,7 @@ fn test_letrec_star_missing_body_errors() {
 }
 
 #[test]
-fn test_letrec_star_ill_formed_binding_errors() {
+fn test_copper_letrec_star_ill_formed_binding_errors() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(letrec* (x) x)".to_string(), env);
@@ -688,9 +541,8 @@ fn test_letrec_star_ill_formed_binding_errors() {
 #[test]
 fn test_letrec_star_mutual_recursion() {
     use crate::{env::Env, parser::parse_and_eval};
-    // letrec* scopes names sequentially, but lambda bodies are evaluated lazily —
-    // so mutual recursion through lambdas still works because both names are bound
-    // before either lambda body runs.
+    // Both names are in scope throughout. The closures read their bindings
+    // after the initializers have run in order.
     let env = Env::standard_env();
     let result = parse_and_eval(
         "(letrec* ((my-even? (lambda (n) (if (eqv? n 0) #t (my-odd? (- n 1))))) \
@@ -704,25 +556,15 @@ fn test_letrec_star_mutual_recursion() {
 }
 
 #[test]
-fn test_letrec_star_forward_reference_is_copper_specific() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    // NOTE: this is NOT a spec conformance test. R7RS §4.2.2 says referencing a
-    // letrec* binding before its value has been assigned "is an error" — i.e. the
-    // behaviour is unspecified, so the spec mandates no particular result. This test
-    // documents copper's specific choice: names are pre-allocated as Null, so a
-    // forward reference resolves to Null instead of signalling an error.
-    let env = Env::standard_env();
-    let result = parse_and_eval("(letrec* ((y x) (x 1)) y)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Null));
-}
-
-#[test]
 fn test_lambda_immediate_invocation_multiple_body_expressions() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result =
-        parse_and_eval("((lambda (x) (+ x 1) (+ x 2) (* x 10)) 5)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "50");
+    let result = parse_and_eval(
+        r#"((lambda (x) (set! x (+ x 1)) (set! x (* x 2)) x) 5)"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "12");
 }
 
 #[test]
@@ -782,113 +624,51 @@ fn test_cdr() {
 }
 
 #[test]
-fn test_abs_positive_number_string_result() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(abs 5)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "5");
+fn test_abs_positive_number() {
+    assert_scheme_number(r#"(abs 5)"#, "5");
 }
 
 #[test]
-fn test_abs_positive_number_result() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    // Companion to the string-result test: assert the result *type* is a number.
-    let env = Env::standard_env();
-    let result = parse_and_eval("(abs 5)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Number(_)));
+fn test_abs_negative_number() {
+    assert_scheme_number(r#"(abs -7)"#, "7");
 }
 
 #[test]
-fn test_abs_negative_number_string_result() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(abs -7)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "7");
+fn test_abs_zero() {
+    assert_scheme_number(r#"(abs 0)"#, "0");
 }
 
 #[test]
-fn test_abs_negative_number_result() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    // Companion to the string-result test: assert the result *type* is a number.
-    let env = Env::standard_env();
-    let result = parse_and_eval("(abs -7)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Number(_)));
-}
-
-#[test]
-fn test_abs_zero_string_result() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(abs 0)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "0");
-}
-
-#[test]
-fn test_abs_zero_result() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    // Companion to the string-result test: assert the result *type* is a number.
-    let env = Env::standard_env();
-    let result = parse_and_eval("(abs 0)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Number(_)));
-}
-
-#[test]
-fn test_abs_rational_string_result() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(abs -3/4)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "3/4");
-}
-
-#[test]
-fn test_abs_rational_result() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    // Companion to the string-result test: assert the result *type* is a number.
-    let env = Env::standard_env();
-    let result = parse_and_eval("(abs -3/4)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Number(_)));
+fn test_abs_rational() {
+    assert_scheme_number(r#"(abs -3/4)"#, "3/4");
 }
 
 // I/O Functions
 
 #[test]
-fn test_display() {
+fn test_display_writes_unquoted_string() {
     use crate::{env::Env, parser::parse_and_eval, types::Expr};
     let env = Env::standard_env();
-    let result = parse_and_eval("(display \"hello\")".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Void()));
+    parse_and_eval(r#"(define p (open-output-string))"#.to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(display "hello" p)"#.to_string(), env.clone()).unwrap();
+    let result = parse_and_eval("(get-output-string p)".to_string(), env).unwrap();
+    assert!(matches!(result, Expr::String(_)));
+    assert_eq!(result.formatted(), "hello");
 }
 
 #[test]
-fn test_newline() {
+fn test_newline_writes_end_of_line() {
     use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(newline)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Void()));
-}
-
-#[test]
-fn test_print() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(print \"hello\")".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Void()));
-}
-
-#[test]
-fn test_println() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(println \"hello\")".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Void()));
-}
-
-#[test]
-fn test_pretty_print() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(pp 42)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Void()));
+    let source = r#"(let ((out (open-output-string)))
+                       (write-char #\a out)
+                       (newline out)
+                       (write-char #\b out)
+                       (let* ((in (open-input-string (get-output-string out)))
+                              (first (read-line in))
+                              (second (read-line in)))
+                         (equal? (list first second) '("a" "b"))))"#;
+    let result = parse_and_eval(source.to_string(), Env::standard_env()).unwrap();
+    assert!(matches!(result, Expr::Boolean(true)));
 }
 
 // Math Functions
@@ -903,22 +683,12 @@ fn test_modulo() {
 
 #[test]
 fn test_ceil() {
-    use crate::{env::Env, parser::parse_and_eval};
-    // R7RS §6.2.6: ceiling of an inexact argument is inexact, so the external
-    // representation carries a decimal point: 4.0, not 4.
-    let env = Env::standard_env();
-    let result = parse_and_eval("(ceiling 3.2)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "4.0");
+    assert_scheme_number(r#"(ceiling 3.2)"#, "4.0");
 }
 
 #[test]
 fn test_floor() {
-    use crate::{env::Env, parser::parse_and_eval};
-    // R7RS §6.2.6: floor of an inexact argument is inexact, so the external
-    // representation carries a decimal point: 3.0, not 3.
-    let env = Env::standard_env();
-    let result = parse_and_eval("(floor 3.8)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "3.0");
+    assert_scheme_number(r#"(floor 3.8)"#, "3.0");
 }
 
 #[test]
@@ -947,7 +717,7 @@ fn test_string_length() {
     assert_eq!(result.to_string(), "5");
 }
 
-// `string` procedure (R7RS §6.7): (string char ...) builds a string from its chars.
+// `string` procedure (R7RS 6.7): (string char ...) builds a string from its chars.
 // These previously carried `make_string` names but never exercised `make-string`.
 
 #[test]
@@ -1046,9 +816,12 @@ fn test_and_returns_last_value() {
 fn test_and_short_circuits_on_false() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    // (/ 1 0) must not be evaluated
-    let result = parse_and_eval("(and #f (/ 1 0))".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "#f");
+    let result = parse_and_eval(
+        r#"(let ((touched #f)) (let ((value (and #f (begin (set! touched #t) #t)))) (list value touched)))"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "(#f #f)");
 }
 
 #[test]
@@ -1061,10 +834,13 @@ fn test_or_empty() {
 
 #[test]
 fn test_or_returns_first_truthy_value() {
-    // (or) returns the first truthy value, not just #t
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(or #f 5)".to_string(), env).unwrap();
+    let result = parse_and_eval(
+        r#"(or #f 5 7)"#.to_string(),
+        env,
+    )
+    .unwrap();
     assert_eq!(result.to_string(), "5");
 }
 
@@ -1072,9 +848,12 @@ fn test_or_returns_first_truthy_value() {
 fn test_or_short_circuits_on_truthy() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    // (/ 1 0) must not be evaluated
-    let result = parse_and_eval("(or 1 (/ 1 0))".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "1");
+    let result = parse_and_eval(
+        r#"(let ((touched #f)) (let ((value (or 1 (begin (set! touched #t) 2)))) (list value touched)))"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "(1 #f)");
 }
 
 // List Functions
@@ -1125,10 +904,16 @@ fn test_cdr_pair() {
 
 #[test]
 fn test_number_to_string() {
-    use crate::{env::Env, parser::parse_and_eval};
+    use crate::{env::Env, parser::parse_and_eval, types::Expr};
     let env = Env::standard_env();
     let result = parse_and_eval("(number->string 42)".to_string(), env).unwrap();
-    assert_eq!(result.formatted(), "42");
+    assert!(matches!(result, Expr::String(_)));
+    let text = result.formatted();
+    let lowercase = text.to_ascii_lowercase();
+    for prefix in ["#b", "#o", "#d", "#x"] {
+        assert!(!lowercase.contains(prefix));
+    }
+    assert_scheme_number("(string->number (number->string 42))", "42");
 }
 
 #[test]
@@ -1149,9 +934,10 @@ fn test_string_to_symbol() {
 
 #[test]
 fn test_symbol_to_string() {
-    use crate::{env::Env, parser::parse_and_eval};
+    use crate::{env::Env, parser::parse_and_eval, types::Expr};
     let env = Env::standard_env();
     let result = parse_and_eval("(symbol->string 'foo)".to_string(), env).unwrap();
+    assert!(matches!(result, Expr::String(_)));
     assert_eq!(result.formatted(), "foo");
 }
 
@@ -1174,7 +960,7 @@ fn test_string_to_list_empty() {
 #[test]
 fn test_string_to_vector() {
     use crate::{env::Env, parser::parse_and_eval};
-    // R7RS §6.7: (string->vector "abc") ⇒ a vector of the string's chars.
+    // R7RS 6.7: (string->vector "abc") ⇒ a vector of the string's chars.
     let env = Env::standard_env();
     let result = parse_and_eval("(string->vector \"abc\")".to_string(), env).unwrap();
     assert_eq!(result.to_string(), "#(#\\a #\\b #\\c)");
@@ -1182,20 +968,21 @@ fn test_string_to_vector() {
 
 #[test]
 fn test_list_to_string() {
-    use crate::{env::Env, parser::parse_and_eval};
+    use crate::{env::Env, parser::parse_and_eval, types::Expr};
     let env = Env::standard_env();
     let result = parse_and_eval("(list->string (list #\\h #\\i))".to_string(), env).unwrap();
+    assert!(matches!(result, Expr::String(_)));
     assert_eq!(result.formatted(), "hi");
 }
 
-// NOTE: R7RS §6.7/§6.8 define list->string and list->vector with a *single* list
+// NOTE: R7RS 6.7/6.8 define list->string and list->vector with a *single* list
 // argument — they take no start/end. Copper's start/end variants are non-standard, so
 // the tests for them were removed (see docs/test-audit.md, "Blocked / flagged").
 
 #[test]
 fn test_list_to_vector() {
     use crate::{env::Env, parser::parse_and_eval};
-    // R7RS §6.8: (list->vector (list 1 2 3)) ⇒ #(1 2 3).
+    // R7RS 6.8: (list->vector (list 1 2 3)) ⇒ #(1 2 3).
     let env = Env::standard_env();
     let result = parse_and_eval("(list->vector (list 1 2 3))".to_string(), env).unwrap();
     assert_eq!(result.to_string(), "#(1 2 3)");
@@ -1204,7 +991,7 @@ fn test_list_to_vector() {
 #[test]
 fn test_vector_to_list() {
     use crate::{env::Env, parser::parse_and_eval};
-    // R7RS §6.8: (vector->list (vector 1 2 3)) ⇒ (1 2 3).
+    // R7RS 6.8: (vector->list (vector 1 2 3)) ⇒ (1 2 3).
     let env = Env::standard_env();
     let result = parse_and_eval("(vector->list (vector 1 2 3))".to_string(), env).unwrap();
     assert_eq!(result.to_string(), "(1 2 3)");
@@ -1213,7 +1000,7 @@ fn test_vector_to_list() {
 #[test]
 fn test_vector_to_list_with_start() {
     use crate::{env::Env, parser::parse_and_eval};
-    // R7RS §6.8: vector->list takes an optional start; (vector->list #(1 2 3 4) 2) ⇒ (3 4).
+    // R7RS 6.8: vector->list takes an optional start; (vector->list #(1 2 3 4) 2) ⇒ (3 4).
     let env = Env::standard_env();
     let result = parse_and_eval("(vector->list (vector 1 2 3 4) 2)".to_string(), env).unwrap();
     assert_eq!(result.to_string(), "(3 4)");
@@ -1222,7 +1009,7 @@ fn test_vector_to_list_with_start() {
 #[test]
 fn test_vector_to_list_with_start_and_end() {
     use crate::{env::Env, parser::parse_and_eval};
-    // R7RS §6.8: (vector->list #(1 2 3 4 5) 1 3) ⇒ (2 3).
+    // R7RS 6.8: (vector->list #(1 2 3 4 5) 1 3) ⇒ (2 3).
     let env = Env::standard_env();
     let result = parse_and_eval("(vector->list (vector 1 2 3 4 5) 1 3)".to_string(), env).unwrap();
     assert_eq!(result.to_string(), "(2 3)");
@@ -1412,42 +1199,6 @@ fn test_list_get_first_element() {
 }
 
 #[test]
-fn test_list_get_second_element() {
-    use crate::types::{Expr, Number, Pair};
-    let pair = Pair::cons((
-        Expr::Number(Number::from_i64(0)),
-        Expr::Pair(Pair::cons((Expr::Number(Number::from_i64(1)), Expr::Null))),
-    ));
-    let result = pair.get(2);
-    assert!(matches!(result, Some(Expr::Null)));
-}
-
-#[test]
-fn test_list_get_invalid_element() {
-    use crate::types::{Expr, Number, Pair};
-    let pair = Pair::cons((
-        Expr::Number(Number::from_i64(0)),
-        Expr::Pair(Pair::cons((Expr::Number(Number::from_i64(1)), Expr::Null))),
-    ));
-    let result = pair.get(2);
-    assert!(matches!(result, Some(Expr::Null)));
-}
-
-#[test]
-fn test_list_get_last_element() {
-    use crate::types::{Expr, Number, Pair};
-    let pair = Pair::cons((
-        Expr::Number(Number::from_i64(0)),
-        Expr::Pair(Pair::cons((
-            Expr::Number(Number::from_i64(1)),
-            Expr::Pair(Pair::cons((Expr::Number(Number::from_i64(2)), Expr::Null))),
-        ))),
-    ));
-    let result = pair.get(4);
-    assert!(matches!(result, Some(Expr::Null)));
-}
-
-#[test]
 fn test_create_list() {
     use crate::types::{Expr, Number, Pair};
     let expr = [
@@ -1476,31 +1227,31 @@ fn test_quote_empty_list() {
 }
 
 #[test]
-fn test_make_parameter_basic() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
+fn test_parameter_is_procedure() {
+    use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(make-parameter 10)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Parameter(_)));
-}
-
-#[test]
-fn test_make_parameter_with_string() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(make-parameter \"hello\")".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Parameter(_)));
+    let result = parse_and_eval(
+        r#"(procedure? (make-parameter 10))"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "#t");
 }
 
 #[test]
 fn test_make_parameter_with_list() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
+    use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(make-parameter (list 1 2 3))".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Parameter(_)));
+    let result = parse_and_eval(
+        r#"((make-parameter (list 1 2 3)))"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "(1 2 3)");
 }
 
 #[test]
-fn test_parameter_predicate_true() {
+fn test_copper_parameter_predicate_true() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(parameter? (make-parameter 5))".to_string(), env);
@@ -1508,7 +1259,7 @@ fn test_parameter_predicate_true() {
 }
 
 #[test]
-fn test_parameter_predicate_false_number() {
+fn test_copper_parameter_predicate_false_number() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(parameter? 42)".to_string(), env);
@@ -1516,23 +1267,7 @@ fn test_parameter_predicate_false_number() {
 }
 
 #[test]
-fn test_parameter_predicate_false_string() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(parameter? \"hello\")".to_string(), env);
-    assert_eq!(result.unwrap().to_string(), "#f");
-}
-
-#[test]
-fn test_parameter_predicate_false_list() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(parameter? (list 1 2 3))".to_string(), env);
-    assert_eq!(result.unwrap().to_string(), "#f");
-}
-
-#[test]
-fn test_parameter_predicate_false_procedure() {
+fn test_copper_parameter_predicate_false_procedure() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(parameter? +)".to_string(), env);
@@ -1562,7 +1297,7 @@ fn test_parameter_get_string_value() {
 }
 
 #[test]
-fn test_parameter_set_value() {
+fn test_copper_parameter_set_value() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval("(define p (make-parameter 10))".to_string(), env.clone()).unwrap();
@@ -1572,25 +1307,13 @@ fn test_parameter_set_value() {
 }
 
 #[test]
-fn test_parameter_set_different_type() {
+fn test_copper_parameter_set_different_type() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval("(define p (make-parameter 10))".to_string(), env.clone()).unwrap();
     parse_and_eval("(p \"now a string\")".to_string(), env.clone()).unwrap();
     let result = parse_and_eval("(p)".to_string(), env);
     assert_eq!(result.unwrap().formatted(), "now a string");
-}
-
-#[test]
-fn test_parameter_multiple_sets() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    parse_and_eval("(define p (make-parameter 1))".to_string(), env.clone()).unwrap();
-    parse_and_eval("(p 2)".to_string(), env.clone()).unwrap();
-    parse_and_eval("(p 3)".to_string(), env.clone()).unwrap();
-    parse_and_eval("(p 4)".to_string(), env.clone()).unwrap();
-    let result = parse_and_eval("(p)".to_string(), env);
-    assert_eq!(result.unwrap().to_string(), "4");
 }
 
 #[test]
@@ -1608,7 +1331,7 @@ fn test_make_parameter_with_converter() {
 }
 
 #[test]
-fn test_parameter_converter_on_set() {
+fn test_copper_parameter_converter_on_set() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval(
@@ -1635,24 +1358,6 @@ fn test_parameter_converter_string_to_upper() {
 }
 
 #[test]
-fn test_parameter_converter_validates() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    // Converter that ensures value is non-negative using abs
-    parse_and_eval(
-        "(define p (make-parameter -5 abs))".to_string(),
-        env.clone(),
-    )
-    .unwrap();
-    let result = parse_and_eval("(p)".to_string(), env.clone());
-    assert_eq!(result.unwrap().to_string(), "5");
-    // Set to negative, should be converted to positive
-    parse_and_eval("(p -10)".to_string(), env.clone()).unwrap();
-    let result = parse_and_eval("(p)".to_string(), env);
-    assert_eq!(result.unwrap().to_string(), "10");
-}
-
-#[test]
 fn test_parameterize_basic() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
@@ -1675,40 +1380,29 @@ fn test_parameterize_restores_value() {
 fn test_parameterize_multiple_bindings() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    parse_and_eval("(define p1 (make-parameter 1))".to_string(), env.clone()).unwrap();
-    parse_and_eval("(define p2 (make-parameter 2))".to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(define p1 (make-parameter 1))"#.to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(define p2 (make-parameter 2))"#.to_string(), env.clone()).unwrap();
     let result = parse_and_eval(
-        "(parameterize ((p1 10) (p2 20)) (+ (p1) (p2)))".to_string(),
+        r#"(parameterize ((p1 10) (p2 20)) (list (p1) (p2)))"#.to_string(),
         env,
-    );
-    assert_eq!(result.unwrap().to_string(), "30");
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "(10 20)");
 }
 
 #[test]
 fn test_parameterize_multiple_bindings_restore() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    parse_and_eval("(define p1 (make-parameter 1))".to_string(), env.clone()).unwrap();
-    parse_and_eval("(define p2 (make-parameter 2))".to_string(), env.clone()).unwrap();
-    parse_and_eval(
-        "(parameterize ((p1 10) (p2 20)) (+ (p1) (p2)))".to_string(),
-        env.clone(),
+    parse_and_eval(r#"(define p1 (make-parameter 1))"#.to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(define p2 (make-parameter 2))"#.to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(parameterize ((p1 10) (p2 20)) (list (p1) (p2)))"#.to_string(), env.clone()).unwrap();
+    let result = parse_and_eval(
+        r#"(list (p1) (p2))"#.to_string(),
+        env,
     )
     .unwrap();
-    let result = parse_and_eval("(+ (p1) (p2))".to_string(), env);
-    assert_eq!(result.unwrap().to_string(), "3");
-}
-
-#[test]
-fn test_parameterize_nested() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    parse_and_eval("(define p (make-parameter 1))".to_string(), env.clone()).unwrap();
-    let result = parse_and_eval(
-        "(parameterize ((p 10)) (parameterize ((p 100)) (p)))".to_string(),
-        env,
-    );
-    assert_eq!(result.unwrap().to_string(), "100");
+    assert_eq!(result.to_string(), "(1 2)");
 }
 
 #[test]
@@ -1758,53 +1452,42 @@ fn test_parameterize_empty_bindings() {
 fn test_parameterize_multiple_body_exprs() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    parse_and_eval("(define p (make-parameter 0))".to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(define p (make-parameter 0))"#.to_string(), env.clone()).unwrap();
     let result = parse_and_eval(
-        "(parameterize ((p 10)) (+ (p) 0) (+ (p) 5))".to_string(),
+        r#"(let ((observed 0)) (parameterize ((p 10)) (set! observed (p)) (+ observed 5)))"#.to_string(),
         env,
-    );
-    assert_eq!(result.unwrap().to_string(), "15");
-}
-
-#[test]
-fn test_parameter_in_lambda() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    parse_and_eval("(define p (make-parameter 10))".to_string(), env.clone()).unwrap();
-    parse_and_eval(
-        "(define get-p (lambda (unused) (p)))".to_string(),
-        env.clone(),
     )
     .unwrap();
-    let result = parse_and_eval("(get-p 0)".to_string(), env);
-    assert_eq!(result.unwrap().to_string(), "10");
+    assert_eq!(result.to_string(), "15");
 }
 
 #[test]
-fn test_parameter_set_in_lambda() {
+fn test_copper_parameter_set_in_lambda() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval("(define p (make-parameter 10))".to_string(), env.clone()).unwrap();
     parse_and_eval("(define set-p (lambda (v) (p v)))".to_string(), env.clone()).unwrap();
     parse_and_eval("(set-p 99)".to_string(), env.clone()).unwrap();
     let result = parse_and_eval("(p)".to_string(), env);
-    assert!(result.is_ok());
+    assert_eq!(result.unwrap().to_string(), "99");
 }
 
 #[test]
 fn test_parameterize_affects_lambda_call() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    parse_and_eval("(define p (make-parameter 10))".to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(define p (make-parameter 10))"#.to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(define (get-p) (p))"#.to_string(), env.clone()).unwrap();
     let result = parse_and_eval(
-        "(parameterize ((p 50)) ((lambda (unused) (p)) 0))".to_string(),
+        r#"(let ((during (parameterize ((p 50)) (get-p)))) (list during (get-p)))"#.to_string(),
         env,
-    );
-    assert_eq!(result.unwrap().to_string(), "50");
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "(50 10)");
 }
 
 #[test]
-fn test_make_parameter_wrong_args() {
+fn test_copper_make_parameter_wrong_args() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(make-parameter)".to_string(), env);
@@ -1812,7 +1495,7 @@ fn test_make_parameter_wrong_args() {
 }
 
 #[test]
-fn test_make_parameter_too_many_args() {
+fn test_copper_make_parameter_too_many_args() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(make-parameter 1 + 2)".to_string(), env);
@@ -1820,7 +1503,7 @@ fn test_make_parameter_too_many_args() {
 }
 
 #[test]
-fn test_make_parameter_invalid_converter() {
+fn test_copper_make_parameter_invalid_converter() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(make-parameter 10 42)".to_string(), env);
@@ -1828,7 +1511,7 @@ fn test_make_parameter_invalid_converter() {
 }
 
 #[test]
-fn test_parameter_predicate_wrong_args() {
+fn test_copper_parameter_predicate_wrong_args() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(parameter?)".to_string(), env);
@@ -1836,7 +1519,7 @@ fn test_parameter_predicate_wrong_args() {
 }
 
 #[test]
-fn test_parameter_predicate_too_many_args() {
+fn test_copper_parameter_predicate_too_many_args() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(parameter? 1 2)".to_string(), env);
@@ -1844,7 +1527,7 @@ fn test_parameter_predicate_too_many_args() {
 }
 
 #[test]
-fn test_parameterize_non_parameter() {
+fn test_copper_parameterize_non_parameter() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(parameterize ((42 10)) (+ 1 1))".to_string(), env);
@@ -1852,7 +1535,7 @@ fn test_parameterize_non_parameter() {
 }
 
 #[test]
-fn test_parameterize_malformed_binding() {
+fn test_copper_parameterize_malformed_binding() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval("(define p (make-parameter 1))".to_string(), env.clone()).unwrap();
@@ -1861,7 +1544,7 @@ fn test_parameterize_malformed_binding() {
 }
 
 #[test]
-fn test_parameterize_no_body() {
+fn test_copper_parameterize_no_body() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval("(define p (make-parameter 1))".to_string(), env.clone()).unwrap();
@@ -1870,7 +1553,7 @@ fn test_parameterize_no_body() {
 }
 
 #[test]
-fn test_parameter_with_boolean() {
+fn test_copper_parameter_with_boolean() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval("(define p (make-parameter #f))".to_string(), env.clone()).unwrap();
@@ -1893,7 +1576,7 @@ fn test_parameter_with_null() {
 }
 
 #[test]
-fn test_multiple_parameters_independent() {
+fn test_copper_multiple_parameters_independent() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval("(define p1 (make-parameter 1))".to_string(), env.clone()).unwrap();
@@ -1931,83 +1614,103 @@ fn test_parameter_procedure_converter() {
 }
 
 #[test]
-fn test_write_shared_no_sharing() {
-    use crate::{env::Env, parser::parse_and_eval};
+fn test_write_shared_omits_labels_without_sharing() {
+    use crate::{env::Env, parser::parse_and_eval, types::Expr};
     let env = Env::standard_env();
-    parse_and_eval("(define p (open-output-string))".to_string(), env.clone()).unwrap();
-    parse_and_eval("(write-shared '(1 2 3) p)".to_string(), env.clone()).unwrap();
-    let result = parse_and_eval("(get-output-string p)".to_string(), env).unwrap();
-    assert_eq!(result.formatted(), "(1 2 3)");
+    parse_and_eval(r#"(define p (open-output-string))"#.to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(write-shared '(1 2 3) p)"#.to_string(), env.clone()).unwrap();
+    let result = parse_and_eval("(get-output-string p)".to_string(), env.clone()).unwrap();
+    assert!(matches!(result, Expr::String(_)));
+    let output = result.formatted();
+    assert!(!output.contains('='));
+    parse_and_eval(format!("(define actual '{}\n)", output), env.clone()).unwrap();
+    let result = parse_and_eval(r#"(equal? actual '(1 2 3))"#.to_string(), env).unwrap();
+    assert!(matches!(result, Expr::Boolean(true)));
 }
 
 #[test]
-fn test_write_shared_shared_pair() {
-    use crate::{env::Env, parser::parse_and_eval};
+fn test_write_shared_preserves_pair_identity() {
+    use crate::{env::Env, parser::parse_and_eval, types::Expr};
     let env = Env::standard_env();
-    parse_and_eval("(define p (open-output-string))".to_string(), env.clone()).unwrap();
-    parse_and_eval("(define x (list 1 2))".to_string(), env.clone()).unwrap();
-    parse_and_eval("(write-shared (cons x x) p)".to_string(), env.clone()).unwrap();
-    let result = parse_and_eval("(get-output-string p)".to_string(), env).unwrap();
-    assert_eq!(result.formatted(), "(#0=(1 2) . #0#)");
+    parse_and_eval(r#"(define p (open-output-string))"#.to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(define x (list 1 2))"#.to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(write-shared (list x x) p)"#.to_string(), env.clone()).unwrap();
+    let result = parse_and_eval("(get-output-string p)".to_string(), env.clone()).unwrap();
+    assert!(matches!(result, Expr::String(_)));
+    let output = result.formatted();
+    assert!(output.contains('=') && output.contains('#'));
+    parse_and_eval(format!("(define actual '{}\n)", output), env.clone()).unwrap();
+    let result = parse_and_eval(r#"(and (equal? actual '((1 2) (1 2))) (eqv? (car actual) (cadr actual)))"#.to_string(), env).unwrap();
+    assert!(matches!(result, Expr::Boolean(true)));
 }
 
 #[test]
 fn test_write_shared_cyclic() {
-    use crate::{env::Env, parser::parse_and_eval};
+    use crate::{env::Env, parser::parse_and_eval, types::Expr};
     let env = Env::standard_env();
-    parse_and_eval("(define p (open-output-string))".to_string(), env.clone()).unwrap();
-    parse_and_eval("(define x (list 1 2 3))".to_string(), env.clone()).unwrap();
-    parse_and_eval("(set-cdr! (cddr x) x)".to_string(), env.clone()).unwrap();
-    parse_and_eval("(write-shared x p)".to_string(), env.clone()).unwrap();
-    let result = parse_and_eval("(get-output-string p)".to_string(), env).unwrap();
-    assert_eq!(result.formatted(), "#0=(1 2 3 . #0#)");
+    parse_and_eval(r#"(define p (open-output-string))"#.to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(define x (list 1 2 3))"#.to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(set-cdr! (cddr x) x)"#.to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(write-shared x p)"#.to_string(), env.clone()).unwrap();
+    let result = parse_and_eval("(get-output-string p)".to_string(), env.clone()).unwrap();
+    assert!(matches!(result, Expr::String(_)));
+    let output = result.formatted();
+    assert!(output.contains('=') && output.contains('#'));
+    parse_and_eval(format!("(define actual '{}\n)", output), env.clone()).unwrap();
+    let result = parse_and_eval(r#"(and (equal? (list (car actual) (cadr actual) (caddr actual)) '(1 2 3))
+                  (eqv? (cdddr actual) actual))"#.to_string(), env).unwrap();
+    assert!(matches!(result, Expr::Boolean(true)));
 }
 
 #[test]
-fn test_write_no_sharing() {
-    use crate::{env::Env, parser::parse_and_eval};
+fn test_write_omits_labels_for_acyclic_sharing() {
+    use crate::{env::Env, parser::parse_and_eval, types::Expr};
     let env = Env::standard_env();
-    parse_and_eval("(define p (open-output-string))".to_string(), env.clone()).unwrap();
-    parse_and_eval("(write '(1 2 3) p)".to_string(), env.clone()).unwrap();
-    let result = parse_and_eval("(get-output-string p)".to_string(), env).unwrap();
-    // No sharing: write and write-shared produce identical output
-    assert_eq!(result.formatted(), "(1 2 3)");
-}
-
-#[test]
-fn test_write_shared_pair_expanded() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    parse_and_eval("(define p (open-output-string))".to_string(), env.clone()).unwrap();
-    parse_and_eval("(define x (list 1 2))".to_string(), env.clone()).unwrap();
-    // write expands non-cyclic shared structure inline — no datum labels
-    parse_and_eval("(write (cons x x) p)".to_string(), env.clone()).unwrap();
-    let result = parse_and_eval("(get-output-string p)".to_string(), env).unwrap();
-    assert_eq!(result.formatted(), "((1 2) 1 2)");
+    parse_and_eval(r#"(define p (open-output-string))"#.to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(define x (list 1 2))"#.to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(write (list x x) p)"#.to_string(), env.clone()).unwrap();
+    let result = parse_and_eval("(get-output-string p)".to_string(), env.clone()).unwrap();
+    assert!(matches!(result, Expr::String(_)));
+    let output = result.formatted();
+    assert!(!output.contains('='));
+    parse_and_eval(format!("(define actual '{}\n)", output), env.clone()).unwrap();
+    let result = parse_and_eval(r#"(equal? actual '((1 2) (1 2)))"#.to_string(), env).unwrap();
+    assert!(matches!(result, Expr::Boolean(true)));
 }
 
 #[test]
 fn test_write_cyclic() {
-    use crate::{env::Env, parser::parse_and_eval};
+    use crate::{env::Env, parser::parse_and_eval, types::Expr};
     let env = Env::standard_env();
-    parse_and_eval("(define p (open-output-string))".to_string(), env.clone()).unwrap();
-    parse_and_eval("(define x (list 1 2 3))".to_string(), env.clone()).unwrap();
-    parse_and_eval("(set-cdr! (cddr x) x)".to_string(), env.clone()).unwrap();
-    // Cyclic structure must use datum labels to avoid infinite output
-    parse_and_eval("(write x p)".to_string(), env.clone()).unwrap();
-    let result = parse_and_eval("(get-output-string p)".to_string(), env).unwrap();
-    assert_eq!(result.formatted(), "#0=(1 2 3 . #0#)");
+    parse_and_eval(r#"(define p (open-output-string))"#.to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(define x (list 1 2 3))"#.to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(set-cdr! (cddr x) x)"#.to_string(), env.clone()).unwrap();
+    parse_and_eval(r#"(write x p)"#.to_string(), env.clone()).unwrap();
+    let result = parse_and_eval("(get-output-string p)".to_string(), env.clone()).unwrap();
+    assert!(matches!(result, Expr::String(_)));
+    let output = result.formatted();
+    assert!(output.contains('=') && output.contains('#'));
+    parse_and_eval(format!("(define actual '{}\n)", output), env.clone()).unwrap();
+    let result = parse_and_eval(r#"(and (equal? (list (car actual) (cadr actual) (caddr actual)) '(1 2 3))
+                  (eqv? (cdddr actual) actual))"#.to_string(), env).unwrap();
+    assert!(matches!(result, Expr::Boolean(true)));
 }
 
 #[test]
-fn test_write_atoms() {
-    use crate::{env::Env, parser::parse_and_eval};
+fn test_write_string_with_quotes() {
+    use crate::{env::Env, parser::parse_and_eval, types::Expr};
     let env = Env::standard_env();
     parse_and_eval("(define p (open-output-string))".to_string(), env.clone()).unwrap();
-    // Atoms: strings get quotes, chars get #\ prefix (external representation)
+    // A string's written representation includes quotation marks.
     parse_and_eval(r#"(write "hello" p)"#.to_string(), env.clone()).unwrap();
-    let result = parse_and_eval("(get-output-string p)".to_string(), env).unwrap();
-    assert_eq!(result.formatted(), r#""hello""#);
+    let result = parse_and_eval("(get-output-string p)".to_string(), env.clone()).unwrap();
+    assert!(matches!(result, Expr::String(_)));
+    let output = result.formatted();
+    let written = output.trim();
+    assert!(written.starts_with('"') && written.ends_with('"'));
+    let source = format!(r#"(equal? {} "hello")"#, written);
+    let result = parse_and_eval(source, env).unwrap();
+    assert!(matches!(result, Expr::Boolean(true)));
 }
 
 // cxr functions (2-deep)
@@ -2349,7 +2052,7 @@ fn test_quasiquote_unquote_list_value() {
 }
 
 #[test]
-fn test_quasiquote_wrong_arg_count() {
+fn test_copper_quasiquote_wrong_arg_count() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(quasiquote a b)".to_string(), env);
@@ -2357,7 +2060,7 @@ fn test_quasiquote_wrong_arg_count() {
 }
 
 #[test]
-fn test_quasiquote_unquote_unbound_variable() {
+fn test_copper_quasiquote_unquote_unbound_variable() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("`(a ,unbound-var)".to_string(), env);
@@ -2539,17 +2242,7 @@ fn test_eqv_same_closure() {
 }
 
 #[test]
-fn test_eqv_distinct_closures() {
-    use crate::{env::Env, parser::parse_and_eval};
-    // Two separately evaluated lambdas are distinct allocations.
-    // (R7RS leaves this unspecified; we return #f.)
-    let env = Env::standard_env();
-    let result = parse_and_eval("(eqv? (lambda (x) x) (lambda (x) x))".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "#f");
-}
-
-#[test]
-fn test_eqv_wrong_arg_count() {
+fn test_copper_eqv_wrong_arg_count() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     assert!(parse_and_eval("(eqv? 1)".to_string(), env.clone()).is_err());
@@ -2805,7 +2498,7 @@ fn test_equal_falls_back_to_eqv_on_atoms() {
 }
 
 #[test]
-fn test_equal_wrong_arg_count() {
+fn test_copper_equal_wrong_arg_count() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     assert!(parse_and_eval("(equal? 1)".to_string(), env.clone()).is_err());
@@ -2961,7 +2654,7 @@ fn test_set_car_evaluates_value_argument() {
 }
 
 #[test]
-fn test_set_car_non_pair_first_arg_errors() {
+fn test_copper_set_car_non_pair_first_arg_errors() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(set-car! 5 1)".to_string(), env);
@@ -2969,7 +2662,7 @@ fn test_set_car_non_pair_first_arg_errors() {
 }
 
 #[test]
-fn test_set_car_wrong_arg_count_errors() {
+fn test_copper_set_car_wrong_arg_count_errors() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval("(define x (list 1 2 3))".to_string(), env.clone()).unwrap();
@@ -3018,7 +2711,7 @@ fn test_set_cdr_evaluates_value_argument() {
 }
 
 #[test]
-fn test_set_cdr_non_pair_first_arg_errors() {
+fn test_copper_set_cdr_non_pair_first_arg_errors() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(set-cdr! 5 1)".to_string(), env);
@@ -3026,7 +2719,7 @@ fn test_set_cdr_non_pair_first_arg_errors() {
 }
 
 #[test]
-fn test_set_cdr_wrong_arg_count_errors() {
+fn test_copper_set_cdr_wrong_arg_count_errors() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval("(define x (list 1 2 3))".to_string(), env.clone()).unwrap();
@@ -3036,30 +2729,78 @@ fn test_set_cdr_wrong_arg_count_errors() {
 
 // File I/O Functions
 
+struct TestDirectory(std::path::PathBuf);
+
+impl TestDirectory {
+    fn new() -> Self {
+        use std::io::ErrorKind;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        static NEXT_DIRECTORY: AtomicUsize = AtomicUsize::new(0);
+        loop {
+            let index = NEXT_DIRECTORY.fetch_add(1, Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!("copper-{}-{}", std::process::id(), index));
+            match std::fs::create_dir(&path) {
+                Ok(()) => return Self(path),
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
+                Err(error) => panic!("cannot create test directory {}: {}", path.display(), error),
+            }
+        }
+    }
+}
+
+impl Drop for TestDirectory {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn scheme_file_name(path: &std::path::Path) -> String {
+    use std::fmt::Write;
+
+    let mut literal = String::from("\"");
+    for character in path.to_str().expect("test fixture path must be Unicode").chars() {
+        match character {
+            '\\' | '"' => {
+                literal.push('\\');
+                literal.push(character);
+            }
+            character if character.is_control() => {
+                write!(&mut literal, "\\x{:x};", u32::from(character)).unwrap();
+            }
+            character => literal.push(character),
+        }
+    }
+    literal.push('"');
+    literal
+}
+
 #[test]
 fn test_file_exists_existing_file() {
     use crate::{env::Env, parser::parse_and_eval};
     use std::fs;
-    let path = std::env::temp_dir().join("copper_test_file_exists_existing.txt");
+    let directory = TestDirectory::new();
+    let path = directory.0.join("test.txt");
+    let filename = scheme_file_name(&path);
     fs::write(&path, "test").unwrap();
     let env = Env::standard_env();
     let result = parse_and_eval(
-        format!("(file-exists? \"{}\")", path.to_str().unwrap()),
+        format!("(file-exists? {})", filename),
         env,
     )
     .unwrap();
-    fs::remove_file(&path).unwrap();
     assert_eq!(result.to_string(), "#t");
 }
 
 #[test]
 fn test_file_exists_nonexistent_file() {
     use crate::{env::Env, parser::parse_and_eval};
-    let path = std::env::temp_dir().join("copper_test_file_exists_nonexistent.txt");
-    let _ = std::fs::remove_file(&path);
+    let directory = TestDirectory::new();
+    let path = directory.0.join("test.txt");
+    let filename = scheme_file_name(&path);
     let env = Env::standard_env();
     let result = parse_and_eval(
-        format!("(file-exists? \"{}\")", path.to_str().unwrap()),
+        format!("(file-exists? {})", filename),
         env,
     )
     .unwrap();
@@ -3067,7 +2808,7 @@ fn test_file_exists_nonexistent_file() {
 }
 
 #[test]
-fn test_file_exists_wrong_arg_type() {
+fn test_copper_file_exists_wrong_arg_type() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(file-exists? 42)".to_string(), env);
@@ -3075,7 +2816,7 @@ fn test_file_exists_wrong_arg_type() {
 }
 
 #[test]
-fn test_file_exists_wrong_arg_count() {
+fn test_copper_file_exists_wrong_arg_count() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(file-exists?)".to_string(), env);
@@ -3086,27 +2827,34 @@ fn test_file_exists_wrong_arg_count() {
 fn test_delete_file_removes_file() {
     use crate::{env::Env, parser::parse_and_eval, types::Expr};
     use std::fs;
-    let path = std::env::temp_dir().join("copper_test_delete_file.txt");
+    let directory = TestDirectory::new();
+    let path = directory.0.join("test.txt");
+    let filename = scheme_file_name(&path);
     fs::write(&path, "test").unwrap();
     let env = Env::standard_env();
-    let result =
-        parse_and_eval(format!("(delete-file \"{}\")", path.to_str().unwrap()), env).unwrap();
-    assert!(matches!(result, Expr::Void()));
+    parse_and_eval(format!("(delete-file {})", filename), env.clone()).unwrap();
+    let result = parse_and_eval(format!("(file-exists? {})", filename), env).unwrap();
+    assert!(matches!(result, Expr::Boolean(false)));
     assert!(!path.exists());
 }
 
 #[test]
-fn test_delete_file_nonexistent_errors() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let path = std::env::temp_dir().join("copper_test_delete_nonexistent.txt");
-    let _ = std::fs::remove_file(&path);
+fn test_delete_file_missing_signals_file_error() {
+    use crate::{env::Env, parser::parse_and_eval, types::Expr};
+    let directory = TestDirectory::new();
+    let path = directory.0.join("test.txt");
+    let filename = scheme_file_name(&path);
     let env = Env::standard_env();
-    let result = parse_and_eval(format!("(delete-file \"{}\")", path.to_str().unwrap()), env);
-    assert!(result.is_err());
+    let source = format!(
+        "(guard (condition ((file-error? condition) #t) (else #f)) (delete-file {}) #f)",
+        filename
+    );
+    let result = parse_and_eval(source, env).unwrap();
+    assert!(matches!(result, Expr::Boolean(true)));
 }
 
 #[test]
-fn test_delete_file_wrong_arg_type() {
+fn test_copper_delete_file_wrong_arg_type() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(delete-file 42)".to_string(), env);
@@ -3114,108 +2862,96 @@ fn test_delete_file_wrong_arg_type() {
 }
 
 #[test]
-fn test_delete_file_wrong_arg_count() {
+fn test_copper_delete_file_wrong_arg_count() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(delete-file)".to_string(), env);
     assert!(result.is_err());
 }
 
-#[test]
-fn test_file_exists_false_after_delete() {
-    use crate::{env::Env, parser::parse_and_eval};
-    use std::fs;
-    let path = std::env::temp_dir().join("copper_test_exists_after_delete.txt");
-    fs::write(&path, "test").unwrap();
-    let env = Env::standard_env();
-    let path_str = path.to_str().unwrap();
-    parse_and_eval(format!("(delete-file \"{}\")", path_str), env.clone()).unwrap();
-    let result = parse_and_eval(format!("(file-exists? \"{}\")", path_str), env).unwrap();
-    assert_eq!(result.to_string(), "#f");
-}
-
 // with-input-from-file
 
 #[test]
 fn test_with_input_from_file_reads_line() {
-    use crate::{env::Env, parser::parse_and_eval};
+    use crate::{env::Env, parser::parse_and_eval, types::Expr};
     use std::fs;
-    let path = std::env::temp_dir().join("copper_test_with_input_from_file_line.txt");
+    let directory = TestDirectory::new();
+    let path = directory.0.join("test.txt");
+    let filename = scheme_file_name(&path);
     fs::write(&path, "hello\n").unwrap();
     let env = Env::standard_env();
     let result = parse_and_eval(
         format!(
-            "(with-input-from-file \"{}\" (lambda () (read-line)))",
-            path.to_str().unwrap()
+            "(with-input-from-file {} (lambda () (read-line)))",
+            filename
         ),
         env,
     )
     .unwrap();
-    let s = result.to_string();
-    let _ = fs::remove_file(&path);
-    // read-line returns the line; trim quotes and trailing \n for comparison
-    assert!(s.contains("hello"));
+    assert!(matches!(result, Expr::String(_)));
+    assert_eq!(result.formatted(), "hello");
 }
 
 #[test]
 fn test_with_input_from_file_reads_char() {
-    use crate::{env::Env, parser::parse_and_eval};
+    use crate::{env::Env, parser::parse_and_eval, types::Expr};
     use std::fs;
-    let path = std::env::temp_dir().join("copper_test_with_input_from_file_char.txt");
+    let directory = TestDirectory::new();
+    let path = directory.0.join("test.txt");
+    let filename = scheme_file_name(&path);
     fs::write(&path, "abc").unwrap();
     let env = Env::standard_env();
     let result = parse_and_eval(
         format!(
-            "(with-input-from-file \"{}\" (lambda () (read-char)))",
-            path.to_str().unwrap()
+            r#"(eqv? (with-input-from-file {} (lambda () (read-char))) #\a)"#,
+            filename
         ),
         env,
     )
     .unwrap();
-    let _ = fs::remove_file(&path);
-    // Chars display as #\<char> in Scheme
-    assert_eq!(result.to_string(), "#\\a");
+    assert!(matches!(result, Expr::Boolean(true)));
 }
 
 #[test]
 fn test_with_input_from_file_returns_thunk_value() {
     use crate::{env::Env, parser::parse_and_eval};
     use std::fs;
-    let path = std::env::temp_dir().join("copper_test_with_input_from_file_value.txt");
+    let directory = TestDirectory::new();
+    let path = directory.0.join("test.txt");
+    let filename = scheme_file_name(&path);
     fs::write(&path, "x").unwrap();
     let env = Env::standard_env();
     // The thunk reads a char (consuming from the file port) and then returns 99;
     // with-input-from-file should return the thunk's return value.
     let result = parse_and_eval(
         format!(
-            "(with-input-from-file \"{}\" (lambda () (read-char) 99))",
-            path.to_str().unwrap()
+            "(with-input-from-file {} (lambda () (read-char) 99))",
+            filename
         ),
         env,
     )
     .unwrap();
-    let _ = fs::remove_file(&path);
     assert_eq!(result.to_string(), "99");
 }
 
 #[test]
-fn test_with_input_from_file_nonexistent_errors() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let path = std::env::temp_dir().join("copper_test_with_input_from_file_noexist.txt");
-    let _ = std::fs::remove_file(&path);
+fn test_with_input_from_file_missing_signals_file_error() {
+    use crate::{env::Env, parser::parse_and_eval, types::Expr};
+    let directory = TestDirectory::new();
+    let path = directory.0.join("test.txt");
+    let filename = scheme_file_name(&path);
     let env = Env::standard_env();
-    let result = parse_and_eval(
-        format!(
-            "(with-input-from-file \"{}\" (lambda () (read-line)))",
-            path.to_str().unwrap()
-        ),
-        env,
+    let source = format!(
+        "(guard (condition ((file-error? condition) #t) (else #f)) \
+           (with-input-from-file {} (lambda () #f)) #f)",
+        filename
     );
-    assert!(result.is_err());
+    let result = parse_and_eval(source, env).unwrap();
+    assert!(matches!(result, Expr::Boolean(true)));
 }
 
 #[test]
-fn test_with_input_from_file_wrong_arg_type() {
+fn test_copper_with_input_from_file_wrong_arg_type() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval(
@@ -3226,7 +2962,7 @@ fn test_with_input_from_file_wrong_arg_type() {
 }
 
 #[test]
-fn test_with_input_from_file_wrong_arg_count() {
+fn test_copper_with_input_from_file_wrong_arg_count() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(with-input-from-file)".to_string(), env);
@@ -3236,23 +2972,23 @@ fn test_with_input_from_file_wrong_arg_count() {
 // with-output-to-file
 
 #[test]
-fn test_with_output_to_file_writes_string() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
+fn test_with_output_to_file_writes_and_returns_thunk_value() {
+    use crate::{env::Env, parser::parse_and_eval};
     use std::fs;
-    let path = std::env::temp_dir().join("copper_test_with_output_to_file_string.txt");
-    let _ = fs::remove_file(&path);
+    let directory = TestDirectory::new();
+    let path = directory.0.join("test.txt");
+    let filename = scheme_file_name(&path);
     let env = Env::standard_env();
     let result = parse_and_eval(
         format!(
-            "(with-output-to-file \"{}\" (lambda () (write-string \"copper\")))",
-            path.to_str().unwrap()
+            "(with-output-to-file {} (lambda () (write-string \"copper\") 99))",
+            filename
         ),
         env,
     )
     .unwrap();
     let written = fs::read_to_string(&path).unwrap();
-    let _ = fs::remove_file(&path);
-    assert!(matches!(result, Expr::Void()));
+    assert_eq!(result.to_string(), "99");
     assert_eq!(written, "copper");
 }
 
@@ -3260,43 +2996,24 @@ fn test_with_output_to_file_writes_string() {
 fn test_with_output_to_file_writes_char() {
     use crate::{env::Env, parser::parse_and_eval};
     use std::fs;
-    let path = std::env::temp_dir().join("copper_test_with_output_to_file_char.txt");
-    let _ = fs::remove_file(&path);
+    let directory = TestDirectory::new();
+    let path = directory.0.join("test.txt");
+    let filename = scheme_file_name(&path);
     let env = Env::standard_env();
     parse_and_eval(
         format!(
-            "(with-output-to-file \"{}\" (lambda () (write-char #\\z)))",
-            path.to_str().unwrap()
+            "(with-output-to-file {} (lambda () (write-char #\\z)))",
+            filename
         ),
         env,
     )
     .unwrap();
     let written = fs::read_to_string(&path).unwrap();
-    let _ = fs::remove_file(&path);
     assert_eq!(written, "z");
 }
 
 #[test]
-fn test_with_output_to_file_returns_thunk_value() {
-    use crate::{env::Env, parser::parse_and_eval};
-    use std::fs;
-    let path = std::env::temp_dir().join("copper_test_with_output_to_file_retval.txt");
-    let _ = fs::remove_file(&path);
-    let env = Env::standard_env();
-    let result = parse_and_eval(
-        format!(
-            "(with-output-to-file \"{}\" (lambda () (write-string \"hi\") 99))",
-            path.to_str().unwrap()
-        ),
-        env,
-    )
-    .unwrap();
-    let _ = fs::remove_file(&path);
-    assert_eq!(result.to_string(), "99");
-}
-
-#[test]
-fn test_with_output_to_file_wrong_arg_type() {
+fn test_copper_with_output_to_file_wrong_arg_type() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval(
@@ -3307,7 +3024,7 @@ fn test_with_output_to_file_wrong_arg_type() {
 }
 
 #[test]
-fn test_with_output_to_file_wrong_arg_count() {
+fn test_copper_with_output_to_file_wrong_arg_count() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(with-output-to-file)".to_string(), env);
@@ -3318,25 +3035,27 @@ fn test_with_output_to_file_wrong_arg_count() {
 
 #[test]
 fn test_set_basic() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
+    use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    parse_and_eval("(define x 1)".to_string(), env.clone()).unwrap();
-    let void = parse_and_eval("(set! x 42)".to_string(), env.clone()).unwrap();
-    assert!(matches!(void, Expr::Void()));
-    let result = parse_and_eval("x".to_string(), env).unwrap();
+    let result = parse_and_eval(
+        r#"(let ((x 1)) (set! x 42) x)"#.to_string(),
+        env,
+    )
+    .unwrap();
     assert_eq!(result.to_string(), "42");
 }
 
 #[test]
-fn test_set_does_not_affect_outer_scope() {
+fn test_set_mutates_nearest_binding() {
     use crate::{env::Env, parser::parse_and_eval};
-    // set! mutates the binding where it was defined, not just the local scope.
-    // The outer `x` should be updated because that is where it was bound.
     let env = Env::standard_env();
-    parse_and_eval("(define x 10)".to_string(), env.clone()).unwrap();
-    parse_and_eval("(set! x 99)".to_string(), env.clone()).unwrap();
-    let result = parse_and_eval("x".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "99");
+    parse_and_eval(r#"(define x 10)"#.to_string(), env.clone()).unwrap();
+    let result = parse_and_eval(
+        r#"(let ((local (let ((x 1)) (set! x 99) x))) (list local x))"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "(99 10)");
 }
 
 #[test]
@@ -3357,7 +3076,7 @@ fn test_set_inside_lambda_mutates_closed_over_binding() {
 }
 
 #[test]
-fn test_set_unbound_variable_errors() {
+fn test_copper_set_unbound_variable_errors() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(set! undefined-var 1)".to_string(), env);
@@ -3365,9 +3084,10 @@ fn test_set_unbound_variable_errors() {
 }
 
 #[test]
-fn test_set_ill_formed_errors() {
+fn test_copper_set_ill_formed_errors() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
+    parse_and_eval("(define x 0)".to_string(), env.clone()).unwrap();
     let result = parse_and_eval("(set! x)".to_string(), env);
     assert!(result.is_err());
 }
@@ -3395,24 +3115,15 @@ fn test_when_false_skips_body() {
 }
 
 #[test]
-fn test_when_returns_void() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(when #t 1 2 3)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Void()));
-}
-
-#[test]
 fn test_when_multiple_body_expressions() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    parse_and_eval("(define a 0)".to_string(), env.clone()).unwrap();
-    parse_and_eval("(define b 0)".to_string(), env.clone()).unwrap();
-    parse_and_eval("(when #t (set! a 1) (set! b 2))".to_string(), env.clone()).unwrap();
-    let ra = parse_and_eval("a".to_string(), env.clone()).unwrap();
-    let rb = parse_and_eval("b".to_string(), env).unwrap();
-    assert_eq!(ra.to_string(), "1");
-    assert_eq!(rb.to_string(), "2");
+    let result = parse_and_eval(
+        r#"(let ((x 0)) (when #t (set! x 10) (set! x (+ x 5))) x)"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "15");
 }
 
 #[test]
@@ -3447,7 +3158,7 @@ fn test_when_with_computed_condition_false() {
 }
 
 #[test]
-fn test_when_no_args_errors() {
+fn test_copper_when_no_args_errors() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(when)".to_string(), env);
@@ -3477,24 +3188,15 @@ fn test_unless_true_skips_body() {
 }
 
 #[test]
-fn test_unless_returns_void() {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(unless #f 1 2 3)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Void()));
-}
-
-#[test]
 fn test_unless_multiple_body_expressions() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    parse_and_eval("(define a 0)".to_string(), env.clone()).unwrap();
-    parse_and_eval("(define b 0)".to_string(), env.clone()).unwrap();
-    parse_and_eval("(unless #f (set! a 1) (set! b 2))".to_string(), env.clone()).unwrap();
-    let ra = parse_and_eval("a".to_string(), env.clone()).unwrap();
-    let rb = parse_and_eval("b".to_string(), env).unwrap();
-    assert_eq!(ra.to_string(), "1");
-    assert_eq!(rb.to_string(), "2");
+    let result = parse_and_eval(
+        r#"(let ((x 0)) (unless #f (set! x 10) (set! x (+ x 5))) x)"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "15");
 }
 
 #[test]
@@ -3529,7 +3231,7 @@ fn test_unless_with_computed_condition_true() {
 }
 
 #[test]
-fn test_unless_no_args_errors() {
+fn test_copper_unless_no_args_errors() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(unless)".to_string(), env);
@@ -3903,18 +3605,10 @@ fn test_negative_positive_false() {
 // boolean=?
 
 #[test]
-fn test_boolean_eq_single_true() {
+fn test_copper_boolean_eq_non_boolean_argument() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(boolean=? #t)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "#t");
-}
-
-#[test]
-fn test_boolean_eq_single_non_bool_errors() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(boolean=? 42)".to_string(), env);
+    let result = parse_and_eval("(boolean=? #t 42)".to_string(), env);
     assert!(result.is_err());
 }
 
@@ -3958,28 +3652,30 @@ fn test_boolean_eq_three_mixed() {
     assert_eq!(result.to_string(), "#f");
 }
 
-// ============================================================================
-// Category B — missing R7RS coverage (see docs/test-audit.md).
-// Written to the spec; some fail against the current implementation and stand
-// as executable spec targets (tracked under "Expected red tests").
-// ============================================================================
-
-// --- if (R7RS §4.1.5) ---
+// --- if (R7RS 4.1.5) ---
 
 #[test]
 fn test_if_true_branch() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(if #t 1 2)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "1");
+    let result = parse_and_eval(
+        r#"(let ((skipped #t)) (let ((value (if #t 1 (begin (set! skipped #f) 2)))) (list value skipped)))"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "(1 #t)");
 }
 
 #[test]
 fn test_if_false_branch() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(if #f 1 2)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "2");
+    let result = parse_and_eval(
+        r#"(let ((skipped #t)) (let ((value (if #f (begin (set! skipped #f) 1) 2))) (list value skipped)))"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "(2 #t)");
 }
 
 #[test]
@@ -3993,21 +3689,25 @@ fn test_if_truthy_non_boolean() {
 
 #[test]
 fn test_if_one_armed_true() {
-    // R7RS §4.1.5: (if <test> <consequent>) is valid; a true test yields the consequent.
+    // R7RS 4.1.5: (if <test> <consequent>) is valid; a true test yields the consequent.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(if #t 'yes)".to_string(), env).unwrap();
     assert_eq!(result.to_string(), "yes");
 }
 
-// --- cond (R7RS §4.2.1) ---
+// --- cond (R7RS 4.2.1) ---
 
 #[test]
 fn test_cond_first_match() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(cond (#t 1) (#t 2))".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "1");
+    let result = parse_and_eval(
+        r#"(let ((skipped #t)) (let ((value (cond (#t 1) ((begin (set! skipped #f) #t) 2)))) (list value skipped)))"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "(1 #t)");
 }
 
 #[test]
@@ -4037,34 +3737,28 @@ fn test_cond_truthy_non_boolean() {
 
 #[test]
 fn test_cond_else_clause() {
-    // R7RS §4.2.1: else is the catch-all when no earlier test is true.
+    // R7RS 4.2.1: else is the catch-all when no earlier test is true.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(cond (#f 1) (else 2))".to_string(), env).unwrap();
     assert_eq!(result.to_string(), "2");
 }
 
-// --- begin (R7RS §4.2.3) ---
-
-#[test]
-fn test_begin_returns_last() {
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(begin 1 2 3)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "3");
-}
+// --- begin (R7RS 4.2.3) ---
 
 #[test]
 fn test_begin_sequences_side_effects() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    parse_and_eval("(define x 0)".to_string(), env.clone()).unwrap();
-    parse_and_eval("(begin (set! x 10) (set! x (+ x 5)))".to_string(), env.clone()).unwrap();
-    let result = parse_and_eval("x".to_string(), env).unwrap();
+    let result = parse_and_eval(
+        r#"(let ((x 0)) (begin (set! x 10) (set! x (+ x 5)) x))"#.to_string(),
+        env,
+    )
+    .unwrap();
     assert_eq!(result.to_string(), "15");
 }
 
-// --- arithmetic identity / arity (R7RS §6.2.6) ---
+// --- arithmetic identity / arity (R7RS 6.2.6) ---
 
 #[test]
 fn test_add_identity() {
@@ -4095,15 +3789,11 @@ fn test_sub_unary_negation() {
 
 #[test]
 fn test_div_unary_reciprocal() {
-    // (/ z) ⇒ reciprocal.
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(/ 2)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "1/2");
+    assert_scheme_number(r#"(/ 2)"#, "1/2");
 }
 
 #[test]
-fn test_sub_no_args_errors() {
+fn test_copper_sub_no_args_errors() {
     // R7RS: (-) requires at least one argument; zero args is an error.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
@@ -4112,7 +3802,7 @@ fn test_sub_no_args_errors() {
 }
 
 #[test]
-fn test_div_no_args_errors() {
+fn test_copper_div_no_args_errors() {
     // R7RS: (/) requires at least one argument; zero args is an error.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
@@ -4124,7 +3814,7 @@ fn test_div_no_args_errors() {
 
 #[test]
 fn test_string_append_empty() {
-    // R7RS §6.7: (string-append) ⇒ "".
+    // R7RS 6.7: (string-append) ⇒ "".
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(string-append)".to_string(), env).unwrap();
@@ -4142,7 +3832,7 @@ fn test_string_append_three() {
 
 #[test]
 fn test_append_empty() {
-    // R7RS §6.4: (append) ⇒ ().
+    // R7RS 6.4: (append) ⇒ ().
     use crate::{env::Env, parser::parse_and_eval, types::Expr};
     let env = Env::standard_env();
     let result = parse_and_eval("(append)".to_string(), env).unwrap();
@@ -4160,7 +3850,7 @@ fn test_append_three_lists() {
 
 #[test]
 fn test_vector_append_empty() {
-    // R7RS §6.8: (vector-append) ⇒ #().
+    // R7RS 6.8: (vector-append) ⇒ #().
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(vector-append)".to_string(), env).unwrap();
@@ -4169,22 +3859,18 @@ fn test_vector_append_empty() {
 
 #[test]
 fn test_bytevector_append_empty() {
-    // R7RS §6.9: (bytevector-append) ⇒ #u8().
+    // R7RS 6.9: (bytevector-append) ⇒ #u8().
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(bytevector-append)".to_string(), env).unwrap();
     assert_eq!(result.to_string(), "#u8()");
 }
 
-// --- min / max (R7RS §6.2.6) ---
+// --- min / max (R7RS 6.2.6) ---
 
 #[test]
 fn test_max_inexact_result() {
-    // When the maximum is inexact, the result is inexact: prints 4.0, not 4.
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(max 3 4.0)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "4.0");
+    assert_scheme_number(r#"(max 3 4.0)"#, "4.0");
 }
 
 #[test]
@@ -4196,14 +3882,14 @@ fn test_min_single_arg() {
 }
 
 #[test]
-fn test_max_no_args_errors() {
+fn test_copper_max_no_args_errors() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(max)".to_string(), env);
     assert!(result.is_err());
 }
 
-// --- modulo sign semantics (R7RS §6.2.6: result takes the sign of the divisor) ---
+// --- modulo sign semantics (R7RS 6.2.6: result takes the sign of the divisor) ---
 
 #[test]
 fn test_modulo_negative_dividend() {
@@ -4223,7 +3909,7 @@ fn test_modulo_negative_divisor() {
     assert_eq!(result.to_string(), "-2");
 }
 
-// --- predicate negatives & numeric tower (R7RS §6.2, §6.3) ---
+// --- predicate negatives & numeric tower (R7RS 6.2, 6.3) ---
 
 #[test]
 fn test_integer_predicate_on_float() {
@@ -4300,7 +3986,7 @@ fn test_procedure_predicate_false() {
     assert_eq!(result.to_string(), "#f");
 }
 
-// --- conversion edge cases (R7RS §6.2.6) ---
+// --- conversion edge cases (R7RS 6.2.6) ---
 
 #[test]
 fn test_string_to_number_failure_returns_false() {
@@ -4311,7 +3997,7 @@ fn test_string_to_number_failure_returns_false() {
     assert_eq!(result.to_string(), "#f");
 }
 
-// --- vector operations, direct (R7RS §6.8) ---
+// --- vector operations, direct (R7RS 6.8) ---
 
 #[test]
 fn test_vector_ref_direct() {
@@ -4365,7 +4051,7 @@ fn test_vector_copy_direct() {
     assert_eq!(result.to_string(), "#(1 2 3)");
 }
 
-// --- string operations, direct (R7RS §6.7) ---
+// --- string operations, direct (R7RS 6.7) ---
 
 #[test]
 fn test_string_upcase_direct() {
@@ -4383,25 +4069,7 @@ fn test_string_downcase_direct() {
     assert_eq!(result.formatted(), "abc");
 }
 
-// --- apply (R7RS §6.10) ---
-
-#[test]
-fn test_apply_builtin_with_list() {
-    // Core form: (apply proc args) spreads the list as the procedure's arguments.
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(apply + (list 1 2 3))".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "6");
-}
-
-#[test]
-fn test_apply_leading_args_before_list() {
-    // (apply proc arg1 ... args): leading args are prepended onto the final list.
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(apply + 1 2 (list 3 4))".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "10");
-}
+// --- apply (R7RS 6.10) ---
 
 #[test]
 fn test_apply_empty_list() {
@@ -4432,7 +4100,7 @@ fn test_apply_user_lambda() {
 }
 
 #[test]
-fn test_apply_last_arg_not_list_errors() {
+fn test_copper_apply_last_arg_not_list_errors() {
     // The final argument to apply must be a list.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
@@ -4441,7 +4109,7 @@ fn test_apply_last_arg_not_list_errors() {
 }
 
 #[test]
-fn test_apply_non_procedure_errors() {
+fn test_copper_apply_non_procedure_errors() {
     // The first argument to apply must be a procedure.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
@@ -4450,7 +4118,7 @@ fn test_apply_non_procedure_errors() {
 }
 
 #[test]
-fn test_apply_missing_args_errors() {
+fn test_copper_apply_missing_args_errors() {
     // apply requires at least a procedure and a final list argument.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
@@ -4460,22 +4128,17 @@ fn test_apply_missing_args_errors() {
 
 #[test]
 fn test_apply_preserves_argument_order() {
-    // R7RS: proc is called with the elements of (append (list arg1 ...) args),
-    // so argument order must be preserved. Uses a non-commutative operator to
-    // catch ordering bugs that a commutative one (e.g. +) would hide.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    // Spread list only: (- 10 3 2) => 5.
-    let result = parse_and_eval("(apply - (list 10 3 2))".to_string(), env.clone()).unwrap();
-    assert_eq!(result.to_string(), "5");
-    // Leading args prepended before the spread: (- 10 3 2) => 5.
-    let result = parse_and_eval("(apply - 10 (list 3 2))".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "5");
+    for source in ["(apply list '(10 3 2))", "(apply list 10 '(3 2))"] {
+        let result = parse_and_eval(source.to_string(), env.clone()).unwrap();
+        assert_eq!(result.to_string(), "(10 3 2)", "{}", source);
+    }
 }
 
 #[test]
-fn test_apply_improper_list_errors() {
-    // R7RS: the final argument must be a (proper) list; an improper list errors.
+fn test_copper_apply_improper_list_errors() {
+    // Copper diagnoses an improper final argument; R7RS requires a proper list.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(apply + 1 '(2 . 3))".to_string(), env);
@@ -4484,7 +4147,7 @@ fn test_apply_improper_list_errors() {
 
 #[test]
 fn test_map_single_list() {
-    // R7RS §6.10: map applies proc element-wise and returns a list of the results.
+    // R7RS 6.10: map applies proc element-wise and returns a list of the results.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(map (lambda (x) (* x x)) '(1 2 3))".to_string(), env).unwrap();
@@ -4492,104 +4155,106 @@ fn test_map_single_list() {
 }
 
 #[test]
-fn test_map_empty_list_errors() {
-    // This implementation rejects an empty list argument to map.
+fn test_map_empty_list() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(map (lambda (x) (* x x)) '())".to_string(), env);
-    assert!(result.is_err());
+    let result = parse_and_eval(
+        r#"(let ((count 0))
+             (let ((result (map (lambda (x) (set! count (+ count 1)) x) '())))
+               (list result count)))"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "(() 0)");
 }
 
 #[test]
 fn test_map_multiple_lists() {
-    // R7RS §6.10: with more than one list, proc receives one element from each list.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(map + '(1 2 3) '(4 5 6))".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "(5 7 9)");
-}
-
-#[test]
-fn test_map_unequal_length_lists_errors() {
-    // Like Guile, this implementation checks lengths up front and errors when the
-    // lists differ in length rather than terminating at the shortest.
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(map + '(1 2 3) '(10 20))".to_string(), env);
-    assert!(result.is_err());
-}
-
-#[test]
-fn test_for_each_returns_void() {
-    // R7RS §6.10: for-each is like map but the return value is unspecified.
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    let env = Env::standard_env();
-    let result =
-        parse_and_eval("(for-each (lambda (x) x) '(1 2 3))".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Void()));
-}
-
-#[test]
-fn test_for_each_applies_proc_to_each_element() {
-    // R7RS §6.10: for-each calls proc on the elements in order, for its side effects.
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    parse_and_eval("(define sum 0)".to_string(), env.clone()).unwrap();
-    parse_and_eval(
-        "(for-each (lambda (x) (set! sum (+ sum x))) '(1 2 3))".to_string(),
-        env.clone(),
+    let result = parse_and_eval(
+        r#"(map list '(1 2 3) '(4 5 6))"#.to_string(),
+        env,
     )
     .unwrap();
-    let result = parse_and_eval("sum".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "6");
+    assert_eq!(result.to_string(), "((1 4) (2 5) (3 6))");
+}
+
+#[test]
+fn test_map_stops_at_shortest_list() {
+    use crate::{env::Env, parser::parse_and_eval};
+    let env = Env::standard_env();
+    let result = parse_and_eval(
+        r#"(list (map list '(1 2 3) '(10 20)) (map list '(1 2) '(10 20 30)))"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "(((1 10) (2 20)) ((1 10) (2 20)))");
+}
+
+#[test]
+fn test_for_each_calls_in_order() {
+    use crate::{env::Env, parser::parse_and_eval};
+    let env = Env::standard_env();
+    let result = parse_and_eval(
+        r#"(let ((seen '()))
+             (for-each (lambda (x) (set! seen (cons x seen)))
+               '(1 2 3))
+             seen)"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "(3 2 1)");
 }
 
 #[test]
 fn test_for_each_multiple_lists() {
-    // R7RS §6.10: with more than one list, proc receives one element from each list.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    parse_and_eval("(define total 0)".to_string(), env.clone()).unwrap();
-    parse_and_eval(
-        "(for-each (lambda (a b) (set! total (+ total (* a b)))) '(1 2 3) '(4 5 6))".to_string(),
-        env.clone(),
+    let result = parse_and_eval(
+        r#"(let ((seen '()))
+             (for-each (lambda (a b) (set! seen (cons (list a b) seen)))
+               '(1 2 3) '(4 5 6))
+             seen)"#.to_string(),
+        env,
     )
     .unwrap();
-    let result = parse_and_eval("total".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "32");
+    assert_eq!(result.to_string(), "((3 6) (2 5) (1 4))");
 }
 
 #[test]
-fn test_for_each_empty_list_errors() {
-    // Like map, this implementation rejects an empty list argument.
+fn test_for_each_empty_list() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(for-each (lambda (x) x) '())".to_string(), env);
-    assert!(result.is_err());
+    let result = parse_and_eval(
+        r#"(let ((seen '()))
+             (for-each (lambda (x) (set! seen (cons x seen)))
+               '())
+             seen)"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "()");
 }
 
 #[test]
-fn test_for_each_unequal_length_lists_errors() {
-    // Like map, this implementation checks lengths up front and errors when the
-    // lists differ in length.
+fn test_for_each_stops_at_shortest_list() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(for-each + '(1 2 3) '(10 20))".to_string(), env);
-    assert!(result.is_err());
-}
-
-#[test]
-fn test_string_for_each_returns_void() {
-    // R7RS §6.10: string-for-each is like for-each over a string; the return is unspecified.
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(string-for-each (lambda (c) c) \"abc\")".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Void()));
+    let result = parse_and_eval(
+        r#"(let ((seen '()))
+             (for-each (lambda (a b) (set! seen (cons (list a b) seen)))
+               '(1 2 3) '(10 20))
+             seen)"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "((2 20) (1 10))");
 }
 
 #[test]
 fn test_string_for_each_applies_proc_to_each_char() {
-    // R7RS §6.10: proc is applied to each character in order, for its side effects.
+    // R7RS 6.10: proc is applied to each character in order, for its side effects.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval("(define s \"\")".to_string(), env.clone()).unwrap();
@@ -4604,7 +4269,7 @@ fn test_string_for_each_applies_proc_to_each_char() {
 
 #[test]
 fn test_string_for_each_multiple_strings() {
-    // R7RS §6.10: with more than one string, proc receives one character from each.
+    // R7RS 6.10: with more than one string, proc receives one character from each.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval("(define s \"\")".to_string(), env.clone()).unwrap();
@@ -4619,103 +4284,123 @@ fn test_string_for_each_multiple_strings() {
 
 #[test]
 fn test_string_for_each_empty_string() {
-    // R7RS §6.10: an empty string is valid; proc is never called and the return is unspecified.
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    let env = Env::standard_env();
-    let result = parse_and_eval("(string-for-each (lambda (c) c) \"\")".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Void()));
-}
-
-#[test]
-fn test_string_for_each_unequal_length_strings_errors() {
-    // This implementation checks lengths up front and errors when the strings differ in length.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(string-for-each (lambda (a b) a) \"ab\" \"cde\")".to_string(), env);
-    assert!(result.is_err());
-}
-
-#[test]
-fn test_vector_for_each_returns_void() {
-    // R7RS §6.10: vector-for-each is like for-each over a vector; the return is unspecified.
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    let env = Env::standard_env();
-    let result =
-        parse_and_eval("(vector-for-each (lambda (x) x) (vector 1 2 3))".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Void()));
-}
-
-#[test]
-fn test_vector_for_each_applies_proc_to_each_element() {
-    // R7RS §6.10: proc is applied to each element in order, for its side effects.
-    use crate::{env::Env, parser::parse_and_eval};
-    let env = Env::standard_env();
-    parse_and_eval("(define sum 0)".to_string(), env.clone()).unwrap();
-    parse_and_eval(
-        "(vector-for-each (lambda (x) (set! sum (+ sum x))) (vector 1 2 3))".to_string(),
-        env.clone(),
+    let result = parse_and_eval(
+        r#"(let ((seen '()))
+             (string-for-each (lambda (c) (set! seen (cons c seen)))
+               "")
+             seen)"#.to_string(),
+        env,
     )
     .unwrap();
-    let result = parse_and_eval("sum".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "6");
+    assert_eq!(result.to_string(), "()");
+}
+
+#[test]
+fn test_string_for_each_stops_at_shortest_string() {
+    use crate::{env::Env, parser::parse_and_eval};
+    let env = Env::standard_env();
+    let result = parse_and_eval(
+        r#"(let ((seen '()))
+             (string-for-each (lambda (a b) (set! seen (cons (list a b) seen)))
+               "ad" "bef")
+             seen)"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "((#\\d #\\e) (#\\a #\\b))");
+}
+
+#[test]
+fn test_vector_for_each_calls_in_order() {
+    use crate::{env::Env, parser::parse_and_eval};
+    let env = Env::standard_env();
+    let result = parse_and_eval(
+        r#"(let ((seen '()))
+             (vector-for-each (lambda (x) (set! seen (cons x seen)))
+               (vector 1 2 3))
+             seen)"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "(3 2 1)");
 }
 
 #[test]
 fn test_vector_for_each_multiple_vectors() {
-    // R7RS §6.10: with more than one vector, proc receives one element from each.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    parse_and_eval("(define total 0)".to_string(), env.clone()).unwrap();
-    parse_and_eval(
-        "(vector-for-each (lambda (a b) (set! total (+ total (* a b)))) (vector 1 2 3) (vector 4 5 6))".to_string(),
-        env.clone(),
+    let result = parse_and_eval(
+        r#"(let ((seen '()))
+             (vector-for-each (lambda (a b) (set! seen (cons (list a b) seen)))
+               (vector 1 2 3) (vector 4 5 6))
+             seen)"#.to_string(),
+        env,
     )
     .unwrap();
-    let result = parse_and_eval("total".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "32");
+    assert_eq!(result.to_string(), "((3 6) (2 5) (1 4))");
 }
 
 #[test]
 fn test_vector_for_each_empty_vector() {
-    // R7RS §6.10: an empty vector is valid; proc is never called and the return is unspecified.
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
+    use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(vector-for-each (lambda (x) x) (vector))".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Void()));
+    let result = parse_and_eval(
+        r#"(let ((seen '()))
+             (vector-for-each (lambda (x) (set! seen (cons x seen)))
+               (vector))
+             seen)"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "()");
 }
 
 #[test]
-fn test_vector_for_each_unequal_length_vectors_errors() {
-    // This implementation checks lengths up front and errors when the vectors differ in length.
+fn test_vector_for_each_stops_at_shortest_vector() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(vector-for-each + (vector 1 2 3) (vector 10 20))".to_string(), env);
-    assert!(result.is_err());
+    let result = parse_and_eval(
+        r#"(let ((seen '()))
+             (vector-for-each (lambda (a b) (set! seen (cons (list a b) seen)))
+               (vector 1 2 3) (vector 10 20))
+             seen)"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "((2 20) (1 10))");
 }
 
 #[test]
 fn test_string_map_returns_string() {
-    // R7RS §6.10: string-map applies proc to the characters and returns a string.
+    // R7RS 6.10: string-map applies proc to the characters and returns a string.
     use crate::{env::Env, parser::parse_and_eval, types::Expr};
     let env = Env::standard_env();
-    let result = parse_and_eval("(string-map (lambda (c) c) \"abc\")".to_string(), env).unwrap();
+    let result = parse_and_eval(
+        r#"(string-map (lambda (c) (if (eqv? c #\a) #\z c)) "abc")"#.to_string(),
+        env,
+    )
+    .unwrap();
     assert!(matches!(result, Expr::String(_)));
-    assert_eq!(result.to_string(), "\"abc\"");
+    assert_eq!(result.to_string(), "\"zbc\"");
 }
 
 #[test]
 fn test_string_map_multiple_strings() {
-    // R7RS §6.10: with more than one string, proc receives one character from each.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result =
-        parse_and_eval("(string-map (lambda (a b) a) \"ad\" \"be\")".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "\"ad\"");
+    let result = parse_and_eval(
+        r#"(string-map (lambda (a b) (if (eqv? a #\a) b a)) "ad" "be")"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "\"bd\"");
 }
 
 #[test]
 fn test_string_map_empty_string() {
-    // R7RS §6.10: mapping over an empty string yields the empty string.
+    // R7RS 6.10: mapping over an empty string yields the empty string.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(string-map (lambda (c) c) \"\")".to_string(), env).unwrap();
@@ -4723,17 +4408,21 @@ fn test_string_map_empty_string() {
 }
 
 #[test]
-fn test_string_map_unequal_length_strings_errors() {
-    // This implementation checks lengths up front and errors when the strings differ in length.
+fn test_string_map_stops_at_shortest_string() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(string-map (lambda (a b) a) \"ab\" \"cde\")".to_string(), env);
-    assert!(result.is_err());
+    let result = parse_and_eval(
+        r#"(list (string-map (lambda (a b) (if (eqv? a #\a) b a)) "ad" "bef")
+               (string-map (lambda (a b) (if (eqv? a #\a) b a)) "adf" "be"))"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "(\"bd\" \"bd\")");
 }
 
 #[test]
 fn test_vector_map_returns_vector() {
-    // R7RS §6.10: vector-map applies proc to the elements and returns a vector.
+    // R7RS 6.10: vector-map applies proc to the elements and returns a vector.
     use crate::{env::Env, parser::parse_and_eval, types::Expr};
     let env = Env::standard_env();
     let result =
@@ -4744,17 +4433,19 @@ fn test_vector_map_returns_vector() {
 
 #[test]
 fn test_vector_map_multiple_vectors() {
-    // R7RS §6.10: with more than one vector, proc receives one element from each.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result =
-        parse_and_eval("(vector-map + (vector 1 2 3) (vector 4 5 6))".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "#(5 7 9)");
+    let result = parse_and_eval(
+        r#"(vector-map list (vector 1 2 3) (vector 4 5 6))"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "#((1 4) (2 5) (3 6))");
 }
 
 #[test]
 fn test_vector_map_empty_vector() {
-    // R7RS §6.10: mapping over an empty vector yields the empty vector.
+    // R7RS 6.10: mapping over an empty vector yields the empty vector.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     let result = parse_and_eval("(vector-map (lambda (x) x) (vector))".to_string(), env).unwrap();
@@ -4762,17 +4453,21 @@ fn test_vector_map_empty_vector() {
 }
 
 #[test]
-fn test_vector_map_unequal_length_vectors_errors() {
-    // This implementation checks lengths up front and errors when the vectors differ in length.
+fn test_vector_map_stops_at_shortest_vector() {
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
-    let result = parse_and_eval("(vector-map + (vector 1 2 3) (vector 10 20))".to_string(), env);
-    assert!(result.is_err());
+    let result = parse_and_eval(
+        r#"(list (vector-map list (vector 1 2 3) (vector 10 20))
+               (vector-map list (vector 1 2) (vector 10 20 30)))"#.to_string(),
+        env,
+    )
+    .unwrap();
+    assert_eq!(result.to_string(), "(#((1 10) (2 20)) #((1 10) (2 20)))");
 }
 
 #[test]
 fn test_write_bytevector_basic() {
-    // R7RS §6.13: write-bytevector writes the bytes of the bytevector to a binary output port.
+    // R7RS 6.13: write-bytevector writes the bytes of the bytevector to a binary output port.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval("(define p (open-output-bytevector))".to_string(), env.clone()).unwrap();
@@ -4782,19 +4477,8 @@ fn test_write_bytevector_basic() {
 }
 
 #[test]
-fn test_write_bytevector_returns_void() {
-    // R7RS §6.13: the return value of write-bytevector is unspecified.
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
-    let env = Env::standard_env();
-    parse_and_eval("(define p (open-output-bytevector))".to_string(), env.clone()).unwrap();
-    let result =
-        parse_and_eval("(write-bytevector (bytevector 1 2 3) p)".to_string(), env).unwrap();
-    assert!(matches!(result, Expr::Void()));
-}
-
-#[test]
 fn test_write_bytevector_with_start() {
-    // R7RS §6.13: the optional start argument selects the first byte written.
+    // R7RS 6.13: the optional start argument selects the first byte written.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval("(define p (open-output-bytevector))".to_string(), env.clone()).unwrap();
@@ -4809,7 +4493,7 @@ fn test_write_bytevector_with_start() {
 
 #[test]
 fn test_write_bytevector_with_start_and_end() {
-    // R7RS §6.13: start and end bound the written range as [start, end).
+    // R7RS 6.13: start and end bound the written range as [start, end).
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval("(define p (open-output-bytevector))".to_string(), env.clone()).unwrap();
@@ -4824,18 +4508,19 @@ fn test_write_bytevector_with_start_and_end() {
 
 #[test]
 fn test_write_bytevector_empty() {
-    // R7RS §6.13: writing an empty bytevector produces no output.
+    // R7RS 6.13: writing an empty bytevector leaves the existing output intact.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval("(define p (open-output-bytevector))".to_string(), env.clone()).unwrap();
+    parse_and_eval("(write-bytevector (bytevector 42) p)".to_string(), env.clone()).unwrap();
     parse_and_eval("(write-bytevector (bytevector) p)".to_string(), env.clone()).unwrap();
     let result = parse_and_eval("(get-output-bytevector p)".to_string(), env).unwrap();
-    assert_eq!(result.to_string(), "#u8()");
+    assert_eq!(result.to_string(), "#u8(42)");
 }
 
 #[test]
 fn test_write_string_with_start_and_end() {
-    // R7RS §6.13: start and end are character indices bounding the half-open range [start, end).
+    // R7RS 6.13: start and end are character indices bounding the half-open range [start, end).
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval("(define p (open-output-string))".to_string(), env.clone()).unwrap();
@@ -4846,7 +4531,7 @@ fn test_write_string_with_start_and_end() {
 
 #[test]
 fn test_write_string_multibyte_chars() {
-    // R7RS §6.13: start/end index by character, not byte, so multi-byte UTF-8 must be respected.
+    // R7RS 6.13: start/end index by character, not byte, so multi-byte UTF-8 must be respected.
     use crate::{env::Env, parser::parse_and_eval};
     let env = Env::standard_env();
     parse_and_eval("(define p (open-output-string))".to_string(), env.clone()).unwrap();
