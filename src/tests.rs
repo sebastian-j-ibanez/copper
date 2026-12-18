@@ -8,24 +8,54 @@
 //! standard optional libraries, exact rationals, complex numbers, and NaNs/infinities.
 //! Tests named test_copper_* exercise Copper-specific diagnostics or extensions.
 
-fn assert_scheme_number(expression: &str, expected: &str) {
-    use crate::{env::Env, parser::parse_and_eval, types::Expr};
+use crate::types::Expr;
 
-    let source = format!("(eqv? {} {})", expression, expected);
-    let result = parse_and_eval(source, Env::standard_env()).unwrap();
-    assert!(
-        matches!(result, Expr::Boolean(true)),
-        "{} should return the same number and exactness as {}",
-        expression,
-        expected
-    );
+fn evaluate(expression: &str) -> Expr {
+    crate::parser::parse_and_eval(expression.to_string(), crate::env::Env::standard_env())
+        .unwrap_or_else(|error| panic!("{expression}: {error}"))
+}
+
+// These fixtures use exact integers/fractions or exactly representable decimal
+// floats. Check the value and exactness independently of Scheme's eqv? and printer.
+fn assert_scheme_number(expression: &str, expected: &str) {
+    use crate::types::{Number, number::IntVariant};
+    use num_rational::BigRational;
+
+    let result = evaluate(expression);
+    let exact = match result {
+        Expr::Number(Number::Int(IntVariant::Small(n))) => BigRational::from_integer(n.into()),
+        Expr::Number(Number::Int(IntVariant::Big(n))) => BigRational::from_integer(n),
+        Expr::Number(Number::Rational(r)) => BigRational::new((*r.numer()).into(), (*r.denom()).into()),
+        Expr::Number(Number::Float(n)) if expected.contains('.') => {
+            assert_eq!(n, expected.parse::<f64>().unwrap(), "{expression}");
+            return;
+        }
+        _ => panic!("{expression}: expected {expected}, got {result:?}"),
+    };
+    assert!(!expected.contains('.'), "{expression}: expected inexact {expected}, got {exact}");
+    assert_eq!(exact, expected.parse::<BigRational>().unwrap(), "{expression}");
+}
+
+fn assert_scheme_boolean(expression: &str, expected: bool) {
+    let result = evaluate(expression);
+    assert!(matches!(result, Expr::Boolean(b) if b == expected),
+            "{expression}: expected {expected}, got {result:?}");
+}
+
+fn assert_scheme_string(expression: &str, expected: &str) {
+    let result = evaluate(expression);
+    assert!(matches!(&result, Expr::String(s) if s == expected),
+            "{expression}: expected string {expected:?}, got {result:?}");
+}
+
+fn assert_scheme_symbol(expression: &str, expected: &str) {
+    let result = evaluate(expression);
+    assert!(matches!(&result, Expr::Symbol(s) if s == expected),
+            "{expression}: expected symbol {expected}, got {result:?}");
 }
 
 fn assert_copper_rendering(expression: &str, expected: &str) {
-    use crate::{env::Env, parser::parse_and_eval};
-
-    let result = parse_and_eval(expression.to_string(), Env::standard_env()).unwrap();
-    assert_eq!(result.to_string(), expected, "{}", expression);
+    assert_eq!(evaluate(expression).to_string(), expected, "{expression}");
 }
 
 fn r7rs_check(expression: &str, expected: &str) -> String {
@@ -854,8 +884,8 @@ fn assert_writer_round_trips_cycle(writer: &str) {
              (let* ((printed (get-output-string port))
                     (read-back (read (open-input-string printed))))
                (and (memv #\= (string->list printed))
-                    (equal? (list (car read-back) (cadr read-back) (caddr read-back)) '(1 2 3))
-                    (eq? (cdddr read-back) read-back))))"#
+                    (equal? (list (car read-back) (cadr read-back) (car (cddr read-back))) '(1 2 3))
+                    (eq? (cdr (cddr read-back)) read-back))))"#
     );
     r7rs_processes::assert_isolated_boolean(&program, true);
 }
@@ -1805,10 +1835,12 @@ fn test_copper_with_output_to_file_wrong_arg_type() {
 #[test]
 fn test_copper_with_output_to_file_wrong_arg_count() {
     let directory = TestDirectory::new();
-    let name = scheme_file_name(&directory.0.join("output"));
+    // Reusing the control's file could cause a file error instead of an arity error.
+    let control = scheme_file_name(&directory.0.join("control"));
+    let output = scheme_file_name(&directory.0.join("output"));
     r7rs_diagnostics::assert_diagnosed(
-        &format!("(with-output-to-file {} (lambda () #t))", name),
-        &format!("(with-output-to-file {})", name),
+        &format!("(with-output-to-file {} (lambda () #t))", control),
+        &format!("(with-output-to-file {})", output),
     );
 }
 
@@ -2147,13 +2179,13 @@ copper_cases! {
     test_floor => assert_scheme_number {
         r#"(floor 3.8)"# => "3.0",
     }
-    test_add_identity => assert_copper_rendering {
+    test_add_identity => assert_scheme_number {
         "(+)" => "0",
     }
-    test_mult_identity => assert_copper_rendering {
+    test_mult_identity => assert_scheme_number {
         "(*)" => "1",
     }
-    test_sub_unary_negation => assert_copper_rendering {
+    test_sub_unary_negation => assert_scheme_number {
         "(- 5)" => "-5",
     }
     test_div_unary_reciprocal => assert_scheme_number {
@@ -2164,16 +2196,16 @@ copper_cases! {
     }
 
     // Bindings and control
-    test_let_multiple_body_expressions => assert_copper_rendering {
+    test_let_multiple_body_expressions => assert_scheme_number {
         r#"(let ((x 5)) (set! x (+ x 1)) (* x 2))"# => "12",
     }
     test_let_bindings_use_outer_env => assert_copper_rendering {
         r#"(let ((x 10)) (let ((x 1) (y x)) (list x y)))"# => "(1 10)",
     }
-    test_let_star_sequential_binding => assert_copper_rendering {
+    test_let_star_sequential_binding => assert_scheme_number {
         "(let* ((x 1) (y (+ x 1))) y)" => "2",
     }
-    test_let_star_rebinds_same_name => assert_copper_rendering {
+    test_let_star_rebinds_same_name => assert_scheme_number {
         "(let* ((x 1) (x (+ x 1))) x)" => "2",
     }
     test_letrec_mutual_recursion => assert_copper_rendering {
@@ -2182,10 +2214,10 @@ copper_cases! {
            (list (my-even? 10) (my-even? 7) (my-odd? 7) (my-odd? 10)))"
             => "(#t #f #t #f)",
     }
-    test_letrec_star_sequential_binding => assert_copper_rendering {
+    test_letrec_star_sequential_binding => assert_scheme_number {
         "(letrec* ((x 1) (y (+ x 1))) y)" => "2",
     }
-    test_lambda_immediate_invocation_multiple_body_expressions => assert_copper_rendering {
+    test_lambda_immediate_invocation_multiple_body_expressions => assert_scheme_number {
         r#"((lambda (x) (set! x (+ x 1)) (set! x (* x 2)) x) 5)"# => "12",
     }
     test_parameterize_affects_lambda_call => assert_copper_rendering {
@@ -2215,18 +2247,18 @@ copper_cases! {
         r#"(let ((touched #f)) (let ((value (or 1 (begin (set! touched #t) 2)))) (list value touched)))"#
             => "(1 #f)",
     }
-    test_begin_sequences_side_effects => assert_copper_rendering {
+    test_begin_sequences_side_effects => assert_scheme_number {
         r#"(let ((x 0)) (begin (set! x 10) (set! x (+ x 5)) x))"# => "15",
     }
 
     // Lists and strings
-    test_string_append => assert_copper_rendering {
-        "(string-append \"hello \" \" world!\")" => "\"hello  world!\"",
+    test_string_append => assert_scheme_string {
+        "(string-append \"hello \" \" world!\")" => "hello  world!",
     }
     test_list_append => assert_copper_rendering {
         "(append (list 1 2) (list 3 4))" => "(1 2 3 4)",
     }
-    test_list_length => assert_copper_rendering {
+    test_list_length => assert_scheme_number {
         "(length (list 1 2 3))" => "3",
     }
     test_reverse => assert_copper_rendering {
@@ -2235,7 +2267,7 @@ copper_cases! {
     test_quote_empty_list => assert_copper_rendering {
         "(cons 1 '())" => "(1)",
     }
-    test_string_length => assert_copper_rendering {
+    test_string_length => assert_scheme_number {
         "(string-length \"hello\")" => "5",
     }
     test_append_three_lists => assert_copper_rendering {
@@ -2249,13 +2281,13 @@ copper_cases! {
     }
 
     // Application and traversal
-    test_apply_empty_list => assert_copper_rendering {
+    test_apply_empty_list => assert_scheme_number {
         "(apply + '())" => "0",
     }
-    test_apply_leading_args_with_empty_list => assert_copper_rendering {
+    test_apply_leading_args_with_empty_list => assert_scheme_number {
         "(apply + 1 2 '())" => "3",
     }
-    test_apply_user_lambda => assert_copper_rendering {
+    test_apply_user_lambda => assert_scheme_number {
         "(apply (lambda (x y) (* x y)) (list 3 4))" => "12",
     }
     test_apply_preserves_argument_order => assert_copper_rendering {
@@ -2306,18 +2338,18 @@ copper_cases! {
              seen)"#
             => "((2 20) (1 10))",
     }
-    test_string_for_each_applies_proc_to_each_char => assert_copper_rendering {
+    test_string_for_each_applies_proc_to_each_char => assert_scheme_string {
         r#"(let ((s ""))
              (string-for-each (lambda (c) (set! s (string-append s (string c)))) "abc")
              s)"#
-            => r#""abc""#,
+            => "abc",
     }
-    test_string_for_each_multiple_strings => assert_copper_rendering {
+    test_string_for_each_multiple_strings => assert_scheme_string {
         r#"(let ((s ""))
              (string-for-each (lambda (a b) (set! s (string-append s (string a) (string b))))
                "ad" "be")
              s)"#
-            => r#""abde""#,
+            => "abde",
     }
     test_string_for_each_empty_string => assert_copper_rendering {
         r#"(let ((seen '()))
@@ -2361,11 +2393,11 @@ copper_cases! {
              seen)"#
             => "((2 20) (1 10))",
     }
-    test_string_map_multiple_strings => assert_copper_rendering {
-        r#"(string-map (lambda (a b) (if (eqv? a #\a) b a)) "ad" "be")"# => "\"bd\"",
+    test_string_map_multiple_strings => assert_scheme_string {
+        r#"(string-map (lambda (a b) (if (eqv? a #\a) b a)) "ad" "be")"# => "bd",
     }
-    test_string_map_empty_string => assert_copper_rendering {
-        "(string-map (lambda (c) c) \"\")" => "\"\"",
+    test_string_map_empty_string => assert_scheme_string {
+        "(string-map (lambda (c) c) \"\")" => "",
     }
     test_string_map_stops_at_shortest_string => assert_copper_rendering {
         r#"(list (string-map (lambda (a b) (if (eqv? a #\a) b a)) "ad" "bef")
@@ -2385,79 +2417,79 @@ copper_cases! {
     }
 
     // Existing standalone base-library cases.
-    test_let_basic => assert_copper_rendering {
+    test_let_basic => assert_scheme_number {
         "(let ((x 5)) x)" => "5",
     }
-    test_let_multiple_bindings => assert_copper_rendering {
+    test_let_multiple_bindings => assert_scheme_number {
         "(let ((x 3) (y 4)) (+ x y))" => "7",
     }
-    test_let_evaluated_binding_value => assert_copper_rendering {
+    test_let_evaluated_binding_value => assert_scheme_number {
         "(let ((x (+ 1 2))) x)" => "3",
     }
-    test_let_body_uses_lambda => assert_copper_rendering {
+    test_let_body_uses_lambda => assert_scheme_number {
         "(let ((f (lambda (x) (* x x)))) (f 6))" => "36",
     }
-    test_let_nested => assert_copper_rendering {
+    test_let_nested => assert_scheme_number {
         "(let ((x 1)) (let ((y 2)) (+ x y)))" => "3",
     }
-    test_let_empty_bindings => assert_copper_rendering {
+    test_let_empty_bindings => assert_scheme_number {
         "(let () (+ 1 2))" => "3",
     }
-    test_let_star_basic => assert_copper_rendering {
+    test_let_star_basic => assert_scheme_number {
         "(let* ((x 5)) x)" => "5",
     }
-    test_let_star_multiple_body_expressions => assert_copper_rendering {
+    test_let_star_multiple_body_expressions => assert_scheme_number {
         r#"(let* ((x 5)) (set! x (+ x 1)) (* x 2))"# => "12",
     }
-    test_let_star_nested => assert_copper_rendering {
+    test_let_star_nested => assert_scheme_number {
         "(let* ((x 1)) (let* ((y 2)) (+ x y)))" => "3",
     }
-    test_let_star_body_uses_lambda => assert_copper_rendering {
+    test_let_star_body_uses_lambda => assert_scheme_number {
         "(let* ((f (lambda (x) (* x x)))) (f 6))" => "36",
     }
-    test_letrec_basic => assert_copper_rendering {
+    test_letrec_basic => assert_scheme_number {
         "(letrec ((x 5)) x)" => "5",
     }
-    test_letrec_multiple_bindings => assert_copper_rendering {
+    test_letrec_multiple_bindings => assert_scheme_number {
         "(letrec ((x 3) (y 4)) (+ x y))" => "7",
     }
-    test_letrec_multiple_body_expressions => assert_copper_rendering {
+    test_letrec_multiple_body_expressions => assert_scheme_number {
         r#"(letrec ((x 5)) (set! x (+ x 1)) (* x 2))"# => "12",
     }
-    test_letrec_lambda_binding => assert_copper_rendering {
+    test_letrec_lambda_binding => assert_scheme_number {
         "(letrec ((f (lambda (x) (* x x)))) (f 6))" => "36",
     }
-    test_letrec_self_recursion => assert_copper_rendering {
+    test_letrec_self_recursion => assert_scheme_number {
         "(letrec ((fact (lambda (n) (if (eqv? n 0) 1 (* n (fact (- n 1))))))) (fact 5))" => "120",
     }
-    test_letrec_nested => assert_copper_rendering {
+    test_letrec_nested => assert_scheme_number {
         "(letrec ((x 1)) (letrec ((y 2)) (+ x y)))" => "3",
     }
-    test_letrec_star_basic => assert_copper_rendering {
+    test_letrec_star_basic => assert_scheme_number {
         "(letrec* ((x 5)) x)" => "5",
     }
-    test_letrec_star_multiple_bindings => assert_copper_rendering {
+    test_letrec_star_multiple_bindings => assert_scheme_number {
         "(letrec* ((x 3) (y 4)) (+ x y))" => "7",
     }
-    test_letrec_star_multiple_body_expressions => assert_copper_rendering {
+    test_letrec_star_multiple_body_expressions => assert_scheme_number {
         r#"(letrec* ((x 5)) (set! x (+ x 1)) (* x 2))"# => "12",
     }
-    test_letrec_star_lambda_binding => assert_copper_rendering {
+    test_letrec_star_lambda_binding => assert_scheme_number {
         "(letrec* ((f (lambda (x) (* x x)))) (f 6))" => "36",
     }
-    test_letrec_star_self_recursion => assert_copper_rendering {
+    test_letrec_star_self_recursion => assert_scheme_number {
         "(letrec* ((fact (lambda (n) (if (eqv? n 0) 1 (* n (fact (- n 1))))))) (fact 5))" => "120",
     }
-    test_letrec_star_later_binding_uses_lambda => assert_copper_rendering {
+    test_letrec_star_later_binding_uses_lambda => assert_scheme_number {
         "(letrec* ((double (lambda (x) (* x 2))) (y (double 5))) y)" => "10",
     }
-    test_letrec_star_nested => assert_copper_rendering {
+    test_letrec_star_nested => assert_scheme_number {
         "(letrec* ((x 1)) (letrec* ((y 2)) (+ x y)))" => "3",
     }
-    test_letrec_star_mutual_recursion => assert_copper_rendering {
+    test_letrec_star_mutual_recursion => assert_scheme_boolean {
         "(letrec* ((my-even? (lambda (n) (if (eqv? n 0) #t (my-odd? (- n 1))))) \
                    (my-odd?  (lambda (n) (if (eqv? n 0) #f (my-even? (- n 1)))))) \
-           (my-even? 10))" => "#t",
+           (my-even? 10))" => true,
     }
     test_new_list => assert_copper_rendering {
         "(list 1 2 3)" => "(1 2 3)",
@@ -2465,67 +2497,67 @@ copper_cases! {
     test_cons => assert_copper_rendering {
         "(cons 1 (list 2 3))" => "(1 2 3)",
     }
-    test_car => assert_copper_rendering {
+    test_car => assert_scheme_number {
         "(car (list 1 2 3))" => "1",
     }
     test_cdr => assert_copper_rendering {
         "(cdr (list 1 2 3))" => "(2 3)",
     }
-    test_modulo => assert_copper_rendering {
+    test_modulo => assert_scheme_number {
         "(modulo 10 3)" => "1",
     }
-    test_min => assert_copper_rendering {
+    test_min => assert_scheme_number {
         "(min 3 1 4 1 5)" => "1",
     }
-    test_max => assert_copper_rendering {
+    test_max => assert_scheme_number {
         "(max 3 1 4 1 5)" => "5",
     }
-    test_not_true => assert_copper_rendering {
-        "(not #t)" => "#f",
+    test_not_true => assert_scheme_boolean {
+        "(not #t)" => false,
     }
-    test_not_false => assert_copper_rendering {
-        "(not #f)" => "#t",
+    test_not_false => assert_scheme_boolean {
+        "(not #f)" => true,
     }
-    test_and_all_true => assert_copper_rendering {
-        "(and #t #t #t)" => "#t",
+    test_and_all_true => assert_scheme_boolean {
+        "(and #t #t #t)" => true,
     }
-    test_and_one_false => assert_copper_rendering {
-        "(and #t #f #t)" => "#f",
+    test_and_one_false => assert_scheme_boolean {
+        "(and #t #f #t)" => false,
     }
-    test_or_all_false => assert_copper_rendering {
-        "(or #f #f #f)" => "#f",
+    test_or_all_false => assert_scheme_boolean {
+        "(or #f #f #f)" => false,
     }
-    test_or_one_true => assert_copper_rendering {
-        "(or #f #t #f)" => "#t",
+    test_or_one_true => assert_scheme_boolean {
+        "(or #f #t #f)" => true,
     }
-    test_and_empty => assert_copper_rendering {
-        "(and)" => "#t",
+    test_and_empty => assert_scheme_boolean {
+        "(and)" => true,
     }
-    test_and_returns_last_value => assert_copper_rendering {
+    test_and_returns_last_value => assert_scheme_number {
         "(and 1 2 3)" => "3",
     }
-    test_or_empty => assert_copper_rendering {
-        "(or)" => "#f",
+    test_or_empty => assert_scheme_boolean {
+        "(or)" => false,
     }
-    test_or_returns_first_truthy_value => assert_copper_rendering {
+    test_or_returns_first_truthy_value => assert_scheme_number {
         r#"(or #f 5 7)"# => "5",
     }
-    test_cadr => assert_copper_rendering {
+    test_cadr => assert_scheme_number {
         "(cadr (list 1 2 3))" => "2",
     }
     test_cons_pair => assert_copper_rendering {
         "(cons 1 2)" => "(1 . 2)",
     }
-    test_car_pair => assert_copper_rendering {
+    test_car_pair => assert_scheme_number {
         "(car (cons 1 2))" => "1",
     }
-    test_cdr_pair => assert_copper_rendering {
+    test_cdr_pair => assert_scheme_number {
         "(cdr (cons 1 2))" => "2",
     }
-    test_string_to_number => assert_copper_rendering {
+    test_string_to_number => assert_scheme_number {
         "(string->number \"42\")" => "42",
     }
-    test_string_to_symbol => assert_copper_rendering {
+    test_string_to_symbol => assert_scheme_symbol {
         "(string->symbol \"foo\")" => "foo",
     }
     test_string_to_list => assert_copper_rendering {
@@ -2546,52 +2578,52 @@ copper_cases! {
     test_vector_to_list_with_start_and_end => assert_copper_rendering {
         "(vector->list (vector 1 2 3 4 5) 1 3)" => "(2 3)",
     }
-    test_symbol_predicate => assert_copper_rendering {
-        "(symbol? 'foo)" => "#t",
+    test_symbol_predicate => assert_scheme_boolean {
+        "(symbol? 'foo)" => true,
     }
-    test_string_predicate => assert_copper_rendering {
-        "(string? \"hello\")" => "#t",
+    test_string_predicate => assert_scheme_boolean {
+        "(string? \"hello\")" => true,
     }
-    test_char_predicate => assert_copper_rendering {
-        "(char? #\\a)" => "#t",
+    test_char_predicate => assert_scheme_boolean {
+        "(char? #\\a)" => true,
     }
-    test_boolean_predicate => assert_copper_rendering {
-        "(boolean? #t)" => "#t",
+    test_boolean_predicate => assert_scheme_boolean {
+        "(boolean? #t)" => true,
     }
-    test_list_predicate => assert_copper_rendering {
-        "(list? (list 1 2 3))" => "#t",
+    test_list_predicate => assert_scheme_boolean {
+        "(list? (list 1 2 3))" => true,
     }
-    test_pair_predicate => assert_copper_rendering {
-        "(pair? (cons 1 2))" => "#t",
+    test_pair_predicate => assert_scheme_boolean {
+        "(pair? (cons 1 2))" => true,
     }
-    test_procedure_predicate => assert_copper_rendering {
-        "(procedure? +)" => "#t",
+    test_procedure_predicate => assert_scheme_boolean {
+        "(procedure? +)" => true,
     }
-    test_number_predicate => assert_copper_rendering {
-        "(number? 42)" => "#t",
+    test_number_predicate => assert_scheme_boolean {
+        "(number? 42)" => true,
     }
-    test_real_predicate => assert_copper_rendering {
-        "(real? 3.14)" => "#t",
+    test_real_predicate => assert_scheme_boolean {
+        "(real? 3.14)" => true,
     }
-    test_rational_predicate => assert_copper_rendering {
-        "(rational? 1/2)" => "#t",
+    test_rational_predicate => assert_scheme_boolean {
+        "(rational? 1/2)" => true,
     }
-    test_complex_predicate => assert_copper_rendering {
-        "(complex? 1+2i)" => "#t",
+    test_complex_predicate => assert_scheme_boolean {
+        "(complex? 1+2i)" => true,
     }
-    test_integer_predicate => assert_copper_rendering {
-        "(integer? 42)" => "#t",
+    test_integer_predicate => assert_scheme_boolean {
+        "(integer? 42)" => true,
     }
-    test_even_predicate => assert_copper_rendering {
-        "(even? 4)" => "#t",
+    test_even_predicate => assert_scheme_boolean {
+        "(even? 4)" => true,
     }
-    test_odd_predicate => assert_copper_rendering {
-        "(odd? 3)" => "#t",
+    test_odd_predicate => assert_scheme_boolean {
+        "(odd? 3)" => true,
     }
-    test_parameter_is_procedure => assert_copper_rendering {
-        r#"(procedure? (make-parameter 10))"# => "#t",
+    test_parameter_is_procedure => assert_scheme_boolean {
+        r#"(procedure? (make-parameter 10))"# => true,
     }
-    test_caar => assert_copper_rendering {
+    test_caar => assert_scheme_symbol {
         "(caar '((a b) c d))" => "a",
     }
     test_cdar => assert_copper_rendering {
@@ -2600,290 +2632,290 @@ copper_cases! {
     test_cddr => assert_copper_rendering {
         "(cddr '(a b c))" => "(c)",
     }
-    test_eqv_exact_numbers_equal => assert_copper_rendering {
-        "(eqv? 2 2)" => "#t",
+    test_eqv_exact_numbers_equal => assert_scheme_boolean {
+        "(eqv? 2 2)" => true,
     }
-    test_eqv_exact_and_inexact_differ => assert_copper_rendering {
-        "(eqv? 2 2.0)" => "#f",
+    test_eqv_exact_and_inexact_differ => assert_scheme_boolean {
+        "(eqv? 2 2.0)" => false,
     }
-    test_eqv_empty_lists => assert_copper_rendering {
-        "(eqv? '() '())" => "#t",
+    test_eqv_empty_lists => assert_scheme_boolean {
+        "(eqv? '() '())" => true,
     }
-    test_eqv_different_types => assert_copper_rendering {
-        "(eqv? #f 'nil)" => "#f",
+    test_eqv_different_types => assert_scheme_boolean {
+        "(eqv? #f 'nil)" => false,
     }
-    test_eqv_distinct_pairs_same_contents => assert_copper_rendering {
-        "(eqv? (cons 1 2) (cons 1 2))" => "#f",
+    test_eqv_distinct_pairs_same_contents => assert_scheme_boolean {
+        "(eqv? (cons 1 2) (cons 1 2))" => false,
     }
-    test_eqv_distinct_vectors_same_contents => assert_copper_rendering {
-        "(eqv? (vector 1 2) (vector 1 2))" => "#f",
+    test_eqv_distinct_vectors_same_contents => assert_scheme_boolean {
+        "(eqv? (vector 1 2) (vector 1 2))" => false,
     }
-    test_eqv_distinct_bytevectors_same_contents => assert_copper_rendering {
-        "(eqv? (bytevector 1 2 3) (bytevector 1 2 3))" => "#f",
+    test_eqv_distinct_bytevectors_same_contents => assert_scheme_boolean {
+        "(eqv? (bytevector 1 2 3) (bytevector 1 2 3))" => false,
     }
-    test_eqv_same_procedure => assert_copper_rendering {
-        "(eqv? car car)" => "#t",
+    test_eqv_same_procedure => assert_scheme_boolean {
+        "(eqv? car car)" => true,
     }
-    test_eqv_distinct_procedures => assert_copper_rendering {
-        "(eqv? car cdr)" => "#f",
+    test_eqv_distinct_procedures => assert_scheme_boolean {
+        "(eqv? car cdr)" => false,
     }
-    test_equal_empty_lists => assert_copper_rendering {
-        "(equal? '() '())" => "#t",
+    test_equal_empty_lists => assert_scheme_boolean {
+        "(equal? '() '())" => true,
     }
-    test_equal_strings_same_contents => assert_copper_rendering {
+    test_equal_strings_same_contents => assert_scheme_boolean {
         r#"(let ((a (string #\a #\b #\c)) (b (string #\a #\b #\c)))
-             (and (equal? a b) (not (eqv? a b))))"# => "#t",
+             (and (equal? a b) (not (eqv? a b))))"# => true,
     }
-    test_equal_strings_different_contents => assert_copper_rendering {
-        "(equal? \"abc\" \"abd\")" => "#f",
+    test_equal_strings_different_contents => assert_scheme_boolean {
+        "(equal? \"abc\" \"abd\")" => false,
     }
-    test_equal_lists_same_contents => assert_copper_rendering {
-        "(equal? (list 1 2 3) (list 1 2 3))" => "#t",
+    test_equal_lists_same_contents => assert_scheme_boolean {
+        "(equal? (list 1 2 3) (list 1 2 3))" => true,
     }
-    test_equal_lists_different_contents => assert_copper_rendering {
-        "(equal? (list 1 2 3) (list 1 2 4))" => "#f",
+    test_equal_lists_different_contents => assert_scheme_boolean {
+        "(equal? (list 1 2 3) (list 1 2 4))" => false,
     }
-    test_equal_lists_different_lengths => assert_copper_rendering {
-        "(equal? (list 1 2) (list 1 2 3))" => "#f",
+    test_equal_lists_different_lengths => assert_scheme_boolean {
+        "(equal? (list 1 2) (list 1 2 3))" => false,
     }
-    test_equal_vectors_same_contents => assert_copper_rendering {
-        "(equal? (vector 1 2 3) (vector 1 2 3))" => "#t",
+    test_equal_vectors_same_contents => assert_scheme_boolean {
+        "(equal? (vector 1 2 3) (vector 1 2 3))" => true,
     }
-    test_equal_vectors_different_contents => assert_copper_rendering {
-        "(equal? (vector 1 2) (vector 1 3))" => "#f",
+    test_equal_vectors_different_contents => assert_scheme_boolean {
+        "(equal? (vector 1 2) (vector 1 3))" => false,
     }
-    test_equal_nested_vectors => assert_copper_rendering {
-        "(equal? (vector 1 (vector 2 3)) (vector 1 (vector 2 3)))" => "#t",
+    test_equal_nested_vectors => assert_scheme_boolean {
+        "(equal? (vector 1 (vector 2 3)) (vector 1 (vector 2 3)))" => true,
     }
-    test_equal_bytevectors_same_contents => assert_copper_rendering {
-        "(equal? (bytevector 1 2 3) (bytevector 1 2 3))" => "#t",
+    test_equal_bytevectors_same_contents => assert_scheme_boolean {
+        "(equal? (bytevector 1 2 3) (bytevector 1 2 3))" => true,
     }
-    test_equal_bytevectors_different_contents => assert_copper_rendering {
-        "(equal? (bytevector 1 2) (bytevector 1 3))" => "#f",
+    test_equal_bytevectors_different_contents => assert_scheme_boolean {
+        "(equal? (bytevector 1 2) (bytevector 1 3))" => false,
     }
-    test_equal_mixed_nested => assert_copper_rendering {
-        "(equal? (list 1 \"a\" (vector 2 3)) (list 1 \"a\" (vector 2 3)))" => "#t",
+    test_equal_mixed_nested => assert_scheme_boolean {
+        "(equal? (list 1 \"a\" (vector 2 3)) (list 1 \"a\" (vector 2 3)))" => true,
     }
-    test_equal_falls_back_to_eqv_on_atoms => assert_copper_rendering {
-        "(equal? car car)" => "#t",
+    test_equal_falls_back_to_eqv_on_atoms => assert_scheme_boolean {
+        "(equal? car car)" => true,
     }
-    test_equal_improper_vs_proper_list => assert_copper_rendering {
-        "(equal? '(1 . 2) '(1 2))" => "#f",
+    test_equal_improper_vs_proper_list => assert_scheme_boolean {
+        "(equal? '(1 . 2) '(1 2))" => false,
     }
-    test_set_basic => assert_copper_rendering {
+    test_set_basic => assert_scheme_number {
         r#"(let ((x 1)) (set! x 42) x)"# => "42",
     }
-    test_when_multiple_body_expressions => assert_copper_rendering {
+    test_when_multiple_body_expressions => assert_scheme_number {
         r#"(let ((x 0)) (when #t (set! x 10) (set! x (+ x 5))) x)"# => "15",
     }
-    test_unless_multiple_body_expressions => assert_copper_rendering {
+    test_unless_multiple_body_expressions => assert_scheme_number {
         r#"(let ((x 0)) (unless #f (set! x 10) (set! x (+ x 5))) x)"# => "15",
     }
-    test_num_eq_equal_integers => assert_copper_rendering {
-        "(= 1 1)" => "#t",
+    test_num_eq_equal_integers => assert_scheme_boolean {
+        "(= 1 1)" => true,
     }
-    test_num_eq_unequal_integers => assert_copper_rendering {
-        "(= 1 2)" => "#f",
+    test_num_eq_unequal_integers => assert_scheme_boolean {
+        "(= 1 2)" => false,
     }
-    test_num_eq_multiple_equal => assert_copper_rendering {
-        "(= 5 5 5)" => "#t",
+    test_num_eq_multiple_equal => assert_scheme_boolean {
+        "(= 5 5 5)" => true,
     }
-    test_num_eq_multiple_one_differs => assert_copper_rendering {
-        "(= 5 5 6)" => "#f",
+    test_num_eq_multiple_one_differs => assert_scheme_boolean {
+        "(= 5 5 6)" => false,
     }
-    test_num_eq_integer_and_float => assert_copper_rendering {
-        "(= 1 1.0)" => "#t",
+    test_num_eq_integer_and_float => assert_scheme_boolean {
+        "(= 1 1.0)" => true,
     }
-    test_num_eq_rational => assert_copper_rendering {
-        "(= 1/2 1/2)" => "#t",
+    test_num_eq_rational => assert_scheme_boolean {
+        "(= 1/2 1/2)" => true,
     }
-    test_num_eq_rational_unequal => assert_copper_rendering {
-        "(= 1/2 1/3)" => "#f",
+    test_num_eq_rational_unequal => assert_scheme_boolean {
+        "(= 1/2 1/3)" => false,
     }
-    test_lt_true => assert_copper_rendering {
-        "(< 1 2)" => "#t",
+    test_lt_true => assert_scheme_boolean {
+        "(< 1 2)" => true,
     }
-    test_lt_equal_false => assert_copper_rendering {
-        "(< 2 2)" => "#f",
+    test_lt_equal_false => assert_scheme_boolean {
+        "(< 2 2)" => false,
     }
-    test_lt_greater_false => assert_copper_rendering {
-        "(< 3 2)" => "#f",
+    test_lt_greater_false => assert_scheme_boolean {
+        "(< 3 2)" => false,
     }
-    test_lt_chained_true => assert_copper_rendering {
-        "(< 1 2 3 4)" => "#t",
+    test_lt_chained_true => assert_scheme_boolean {
+        "(< 1 2 3 4)" => true,
     }
-    test_lt_chained_false => assert_copper_rendering {
-        "(< 1 2 2 4)" => "#f",
+    test_lt_chained_false => assert_scheme_boolean {
+        "(< 1 2 2 4)" => false,
     }
-    test_lt_negative => assert_copper_rendering {
-        "(< -5 0)" => "#t",
+    test_lt_negative => assert_scheme_boolean {
+        "(< -5 0)" => true,
     }
-    test_lt_rational => assert_copper_rendering {
-        "(< 1/3 1/2)" => "#t",
+    test_lt_rational => assert_scheme_boolean {
+        "(< 1/3 1/2)" => true,
     }
-    test_gt_true => assert_copper_rendering {
-        "(> 3 2)" => "#t",
+    test_gt_true => assert_scheme_boolean {
+        "(> 3 2)" => true,
     }
-    test_gt_equal_false => assert_copper_rendering {
-        "(> 2 2)" => "#f",
+    test_gt_equal_false => assert_scheme_boolean {
+        "(> 2 2)" => false,
     }
-    test_gt_less_false => assert_copper_rendering {
-        "(> 1 2)" => "#f",
+    test_gt_less_false => assert_scheme_boolean {
+        "(> 1 2)" => false,
     }
-    test_gt_chained_true => assert_copper_rendering {
-        "(> 4 3 2 1)" => "#t",
+    test_gt_chained_true => assert_scheme_boolean {
+        "(> 4 3 2 1)" => true,
     }
-    test_gt_chained_false => assert_copper_rendering {
-        "(> 4 3 3 1)" => "#f",
+    test_gt_chained_false => assert_scheme_boolean {
+        "(> 4 3 3 1)" => false,
     }
-    test_gt_negative => assert_copper_rendering {
-        "(> 0 -5)" => "#t",
+    test_gt_negative => assert_scheme_boolean {
+        "(> 0 -5)" => true,
     }
-    test_gt_rational => assert_copper_rendering {
-        "(> 1/2 1/3)" => "#t",
+    test_gt_rational => assert_scheme_boolean {
+        "(> 1/2 1/3)" => true,
     }
-    test_lte_less_true => assert_copper_rendering {
-        "(<= 1 2)" => "#t",
+    test_lte_less_true => assert_scheme_boolean {
+        "(<= 1 2)" => true,
     }
-    test_lte_equal_true => assert_copper_rendering {
-        "(<= 2 2)" => "#t",
+    test_lte_equal_true => assert_scheme_boolean {
+        "(<= 2 2)" => true,
     }
-    test_lte_greater_false => assert_copper_rendering {
-        "(<= 3 2)" => "#f",
+    test_lte_greater_false => assert_scheme_boolean {
+        "(<= 3 2)" => false,
     }
-    test_lte_chained_true => assert_copper_rendering {
-        "(<= 1 2 2 3)" => "#t",
+    test_lte_chained_true => assert_scheme_boolean {
+        "(<= 1 2 2 3)" => true,
     }
-    test_lte_chained_false => assert_copper_rendering {
-        "(<= 1 2 1 3)" => "#f",
+    test_lte_chained_false => assert_scheme_boolean {
+        "(<= 1 2 1 3)" => false,
     }
-    test_lte_negative => assert_copper_rendering {
-        "(<= -5 -5)" => "#t",
+    test_lte_negative => assert_scheme_boolean {
+        "(<= -5 -5)" => true,
     }
-    test_lte_rational => assert_copper_rendering {
-        "(<= 1/3 1/2)" => "#t",
+    test_lte_rational => assert_scheme_boolean {
+        "(<= 1/3 1/2)" => true,
     }
-    test_gte_greater_true => assert_copper_rendering {
-        "(>= 3 2)" => "#t",
+    test_gte_greater_true => assert_scheme_boolean {
+        "(>= 3 2)" => true,
     }
-    test_gte_equal_true => assert_copper_rendering {
-        "(>= 2 2)" => "#t",
+    test_gte_equal_true => assert_scheme_boolean {
+        "(>= 2 2)" => true,
     }
-    test_gte_less_false => assert_copper_rendering {
-        "(>= 1 2)" => "#f",
+    test_gte_less_false => assert_scheme_boolean {
+        "(>= 1 2)" => false,
     }
-    test_gte_chained_true => assert_copper_rendering {
-        "(>= 3 2 2 1)" => "#t",
+    test_gte_chained_true => assert_scheme_boolean {
+        "(>= 3 2 2 1)" => true,
     }
-    test_gte_chained_false => assert_copper_rendering {
-        "(>= 3 2 3 1)" => "#f",
+    test_gte_chained_false => assert_scheme_boolean {
+        "(>= 3 2 3 1)" => false,
     }
-    test_gte_negative => assert_copper_rendering {
-        "(>= -5 -5)" => "#t",
+    test_gte_negative => assert_scheme_boolean {
+        "(>= -5 -5)" => true,
     }
-    test_gte_rational => assert_copper_rendering {
-        "(>= 1/2 1/3)" => "#t",
+    test_gte_rational => assert_scheme_boolean {
+        "(>= 1/2 1/3)" => true,
     }
-    test_zero_true => assert_copper_rendering {
-        "(zero? 0)" => "#t",
+    test_zero_true => assert_scheme_boolean {
+        "(zero? 0)" => true,
     }
-    test_zero_false => assert_copper_rendering {
-        "(zero? 1)" => "#f",
+    test_zero_false => assert_scheme_boolean {
+        "(zero? 1)" => false,
     }
-    test_zero_float => assert_copper_rendering {
-        "(zero? 0.0)" => "#t",
+    test_zero_float => assert_scheme_boolean {
+        "(zero? 0.0)" => true,
     }
-    test_positive_true => assert_copper_rendering {
-        "(positive? 1)" => "#t",
+    test_positive_true => assert_scheme_boolean {
+        "(positive? 1)" => true,
     }
-    test_positive_zero_false => assert_copper_rendering {
-        "(positive? 0)" => "#f",
+    test_positive_zero_false => assert_scheme_boolean {
+        "(positive? 0)" => false,
     }
-    test_positive_negative_false => assert_copper_rendering {
-        "(positive? -1)" => "#f",
+    test_positive_negative_false => assert_scheme_boolean {
+        "(positive? -1)" => false,
     }
-    test_negative_true => assert_copper_rendering {
-        "(negative? -1)" => "#t",
+    test_negative_true => assert_scheme_boolean {
+        "(negative? -1)" => true,
     }
-    test_negative_zero_false => assert_copper_rendering {
-        "(negative? 0)" => "#f",
+    test_negative_zero_false => assert_scheme_boolean {
+        "(negative? 0)" => false,
     }
-    test_negative_positive_false => assert_copper_rendering {
-        "(negative? 1)" => "#f",
+    test_negative_positive_false => assert_scheme_boolean {
+        "(negative? 1)" => false,
     }
-    test_boolean_eq_both_true => assert_copper_rendering {
-        "(boolean=? #t #t)" => "#t",
+    test_boolean_eq_both_true => assert_scheme_boolean {
+        "(boolean=? #t #t)" => true,
     }
-    test_boolean_eq_both_false => assert_copper_rendering {
-        "(boolean=? #f #f)" => "#t",
+    test_boolean_eq_both_false => assert_scheme_boolean {
+        "(boolean=? #f #f)" => true,
     }
-    test_boolean_eq_mixed => assert_copper_rendering {
-        "(boolean=? #t #f)" => "#f",
+    test_boolean_eq_mixed => assert_scheme_boolean {
+        "(boolean=? #t #f)" => false,
     }
-    test_boolean_eq_three_same => assert_copper_rendering {
-        "(boolean=? #t #t #t)" => "#t",
+    test_boolean_eq_three_same => assert_scheme_boolean {
+        "(boolean=? #t #t #t)" => true,
     }
-    test_boolean_eq_three_mixed => assert_copper_rendering {
-        "(boolean=? #t #t #f)" => "#f",
+    test_boolean_eq_three_mixed => assert_scheme_boolean {
+        "(boolean=? #t #t #f)" => false,
     }
-    test_if_truthy_non_boolean => assert_copper_rendering {
+    test_if_truthy_non_boolean => assert_scheme_symbol {
         "(if 0 'yes 'no)" => "yes",
     }
-    test_if_one_armed_true => assert_copper_rendering {
+    test_if_one_armed_true => assert_scheme_symbol {
         "(if #t 'yes)" => "yes",
     }
-    test_cond_later_match => assert_copper_rendering {
+    test_cond_later_match => assert_scheme_number {
         "(cond (#f 1) (#t 2))" => "2",
     }
-    test_cond_computed_test => assert_copper_rendering {
+    test_cond_computed_test => assert_scheme_symbol {
         "(cond ((> 3 2) 'yes))" => "yes",
     }
-    test_cond_truthy_non_boolean => assert_copper_rendering {
+    test_cond_truthy_non_boolean => assert_scheme_symbol {
         "(cond (1 'yes))" => "yes",
     }
-    test_cond_else_clause => assert_copper_rendering {
+    test_cond_else_clause => assert_scheme_number {
         "(cond (#f 1) (else 2))" => "2",
     }
-    test_min_single_arg => assert_copper_rendering {
+    test_min_single_arg => assert_scheme_number {
         "(min 5)" => "5",
     }
-    test_modulo_negative_dividend => assert_copper_rendering {
+    test_modulo_negative_dividend => assert_scheme_number {
         "(modulo -7 3)" => "2",
     }
-    test_modulo_negative_divisor => assert_copper_rendering {
+    test_modulo_negative_divisor => assert_scheme_number {
         "(modulo 7 -3)" => "-2",
     }
-    test_integer_predicate_on_float => assert_copper_rendering {
-        "(integer? 3.0)" => "#t",
+    test_integer_predicate_on_float => assert_scheme_boolean {
+        "(integer? 3.0)" => true,
     }
-    test_list_predicate_improper => assert_copper_rendering {
-        "(list? (cons 1 2))" => "#f",
+    test_list_predicate_improper => assert_scheme_boolean {
+        "(list? (cons 1 2))" => false,
     }
-    test_list_predicate_empty => assert_copper_rendering {
-        "(list? '())" => "#t",
+    test_list_predicate_empty => assert_scheme_boolean {
+        "(list? '())" => true,
     }
-    test_pair_predicate_empty_list => assert_copper_rendering {
-        "(pair? '())" => "#f",
+    test_pair_predicate_empty_list => assert_scheme_boolean {
+        "(pair? '())" => false,
     }
-    test_symbol_predicate_false => assert_copper_rendering {
-        "(symbol? 42)" => "#f",
+    test_symbol_predicate_false => assert_scheme_boolean {
+        "(symbol? 42)" => false,
     }
-    test_string_predicate_false => assert_copper_rendering {
-        "(string? 42)" => "#f",
+    test_string_predicate_false => assert_scheme_boolean {
+        "(string? 42)" => false,
     }
-    test_number_predicate_false => assert_copper_rendering {
-        "(number? \"x\")" => "#f",
+    test_number_predicate_false => assert_scheme_boolean {
+        "(number? \"x\")" => false,
     }
-    test_procedure_predicate_false => assert_copper_rendering {
-        "(procedure? 42)" => "#f",
+    test_procedure_predicate_false => assert_scheme_boolean {
+        "(procedure? 42)" => false,
     }
-    test_string_to_number_failure_returns_false => assert_copper_rendering {
-        "(string->number \"abc\")" => "#f",
+    test_string_to_number_failure_returns_false => assert_scheme_boolean {
+        "(string->number \"abc\")" => false,
     }
-    test_vector_ref_direct => assert_copper_rendering {
+    test_vector_ref_direct => assert_scheme_number {
         "(vector-ref (vector 10 20 30) 1)" => "20",
     }
-    test_vector_length_direct => assert_copper_rendering {
+    test_vector_length_direct => assert_scheme_number {
         "(vector-length (vector 1 2 3))" => "3",
     }
     test_make_vector_with_fill => assert_copper_rendering {
@@ -3204,6 +3236,14 @@ r7rs_cases!(base_language, "" {
 });
 
 r7rs_cases!(base_numbers, "" {
+    number_string_round_trips_preserve_value_and_exactness:
+        r#"(let ((n (string->number (number->string -42 16) 16))
+                  (r (string->number (number->string -3/4)))
+                  (f (string->number (number->string -1.25)))
+                  (z (string->number (number->string 2-3i))))
+             (and (exact? n) (= n -42) (exact? r) (= r -3/4)
+                  (inexact? f) (= f -1.25) (= z 2-3i)))"# => "#t",
+
     numeric_tower_and_exactness_are_separate:
         r#"(list (integer? 3.0) (exact-integer? 3.0) (exact-integer? 3)
           (rational? 3.5) (complex? 3) (real? 1+2i) (number? 'x))"#
@@ -3270,6 +3310,55 @@ r7rs_cases!(base_numbers, "" {
 });
 
 r7rs_cases!(base_data, "" {
+    member_variants_distinguish_identity_from_structure:
+        r#"(let* ((key (list 'x)) (xs (list (list 'x) key)))
+             (and (eq? (memq key xs) (cdr xs))
+                  (eq? (memv key xs) (cdr xs))
+                  (eq? (member key xs) xs)
+                  (not (memq (list 'x) xs)) (not (memv (list 'x) xs))))"# => "#t",
+
+    association_variants_distinguish_identity_from_structure:
+        r#"(let* ((key (list 'x)) (first (cons (list 'x) 1))
+                  (second (cons key 2)) (xs (list first second)))
+             (and (eq? (assq key xs) second) (eq? (assv key xs) second)
+                  (eq? (assoc key xs) first)
+                  (not (assq (list 'x) xs)) (not (assv (list 'x) xs))))"# => "#t",
+
+    list_copy_allocates_the_entire_spine:
+        r#"(let* ((xs (list 1 2 3)) (ys (list-copy xs)))
+             (set-car! (cddr ys) 4)
+             (and (not (eq? xs ys)) (not (eq? (cdr xs) (cdr ys)))
+                  (= (car (cddr xs)) 3) (= (car (cddr ys)) 4)))"# => "#t",
+
+    string_copy_left_overlap_and_empty_range:
+        r#"(let* ((s (string-copy "abcde")) (original (string-copy s)))
+             (string-copy! s 0 s 1)
+             (string-copy! s 5 s 5 5)
+             (and (string=? s "bcdee") (string=? original "abcde")
+                  (string=? (string-copy s 5) "")))"# => "#t",
+
+    vector_ref_preserves_identity_at_both_ends:
+        r#"(let* ((first (list 1)) (last (vector 2)) (v (vector first 'middle last)))
+             (and (eq? first (vector-ref v 0)) (eq? last (vector-ref v 2))
+                  (eq? (vector-ref v 1) 'middle)))"# => "#t",
+
+    vector_fill_shares_the_mutable_object:
+        r#"(let* ((item (list 'old)) (v (make-vector 3 item)))
+             (set-car! (vector-ref v 0) 'new)
+             (and (eq? item (vector-ref v 1)) (eq? (car (vector-ref v 2)) 'new)))"# => "#t",
+
+    vector_copy_left_overlap_and_empty_range:
+        r#"(let ((v (vector 1 2 3 4)))
+             (vector-copy! v 0 v 1)
+             (vector-copy! v 4 v 4 4)
+             (list v (vector-copy v 4)))"# => "(#(2 3 4 4) #())",
+
+    bytevector_copy_left_overlap_and_empty_range:
+        r#"(let ((v (bytevector 0 1 2 255)))
+             (bytevector-copy! v 0 v 1)
+             (bytevector-copy! v 4 v 4 4)
+             (list v (bytevector-copy v 4)))"# => "(#u8(1 2 255 255) #u8())",
+
     eq_observes_pair_identity:
         r#"(let ((p (list 1))) (list (eq? p p) (eq? p (list 1)) (eq? 'a (string->symbol "a"))))"#
             => r#"(#t #f #t)"#,
@@ -3326,7 +3415,7 @@ r7rs_cases!(base_data, "" {
     association_variants_return_original_pairs:
         r#"(let ((xs (list (cons 'a 1) (cons 2 'b) (cons '(c) 3))))
           (list (eq? (assq 'a xs) (car xs)) (eq? (assv 2 xs) (cadr xs))
-                (eq? (assoc '(c) xs) (caddr xs)) (assoc 'missing xs)))"#
+                (eq? (assoc '(c) xs) (car (cddr xs))) (assoc 'missing xs)))"#
             => r#"(#t #t #t #f)"#,
 
     assoc_custom_comparator_returns_first_matching_pair:
@@ -3561,6 +3650,19 @@ r7rs_cases!(optional_char, "(scheme char)" {
 });
 
 r7rs_cases!(optional_complex, "(scheme complex)" {
+    polar_quarter_turn_rotates_onto_imaginary_axis:
+        r#"(let ((z (make-polar 2 1.5707963267948966)))
+             (and (< (abs (real-part z)) 1e-8)
+                  (< (abs (- (imag-part z) 2)) 1e-8)))"# => "#t",
+
+    angle_of_positive_imaginary_axis:
+        r#"(< (abs (- (angle (make-rectangular 0 2)) 1.5707963267948966)) 1e-8)"# => "#t",
+
+    complex_product_and_classification:
+        r#"(let ((z (* (make-rectangular 2 3) (make-rectangular 1 -2))))
+             (and (complex? z) (not (real? z)) (not (rational? z)) (not (integer? z))
+                  (= (real-part z) 8) (= (imag-part z) -1)))"# => "#t",
+
     rectangular_numbers_expose_components:
         r#"(let ((z (make-rectangular 3 -4)))
           (and (= (real-part z) 3) (= (imag-part z) -4) (= (magnitude z) 5)))"#
@@ -3693,6 +3795,16 @@ r7rs_cases!(optional_r5rs, "(only (scheme r5rs) exact->inexact inexact->exact sc
 });
 
 r7rs_cases!(expression_edges, "" {
+    records_with_the_same_fields_have_distinct_types:
+        r#"(let ()
+             (define-record-type left (make-left x) left? (x left-x) (y left-y set-left-y!))
+             (define-record-type right (make-right x) right? (x right-x) (y right-y set-right-y!))
+             (let ((a (make-left 1)) (b (make-right 1)))
+               (set-left-y! a 2)
+               (set-right-y! b 3)
+               (and (left? a) (right? b) (not (left? b)) (not (right? a))
+                    (= (left-y a) 2) (= (right-y b) 3))))"# => "#t",
+
     computed_call_evaluates_operator_and_each_operand_once:
         r#"(let ((operator-count 0) (left-count 0) (right-count 0))
                (let ((result
@@ -3757,6 +3869,23 @@ r7rs_cases!(expression_edges, "" {
 });
 
 r7rs_cases!(macro_edges, "" {
+    generated_macro_uses_escaped_ellipsis:
+        r#"(let-syntax ((define-list
+                          (syntax-rules ()
+                            ((_ name)
+                             (define-syntax name
+                               (syntax-rules ()
+                                 ((_ item (... ...)) (list item (... ...)))))))))
+             (define-list collect)
+             (collect 1 2 3))"# => "(1 2 3)",
+
+    literal_identifier_distinguishes_shadowed_binding:
+        r#"(let ((marker 1))
+             (let-syntax ((matches (syntax-rules (marker)
+                                     ((_ marker) #t)
+                                     ((_ other) #f))))
+               (and (matches marker) (let ((marker 1)) (not (matches marker))))))"# => "#t",
+
     custom_ellipsis_leaves_the_default_marker_as_data:
         r#"(let-syntax
                ((collect (syntax-rules repeat ()
@@ -3820,6 +3949,19 @@ r7rs_cases!(macro_edges, "" {
 });
 
 r7rs_cases!(control_edges, "" {
+    read_error_rejects_ordinary_values:
+        r#"(or (read-error? #f) (read-error? 'read) (read-error? "bad input"))"# => "#f",
+
+    file_error_rejects_ordinary_values:
+        r#"(or (file-error? #f) (file-error? 'file) (file-error? "missing"))"# => "#f",
+
+    outer_handler_is_restored_after_inner_handler_returns:
+        r#"(with-exception-handler (lambda (x) (cons 'outer x))
+             (lambda ()
+               (let ((first (with-exception-handler (lambda (x) (cons 'inner x))
+                              (lambda () (raise-continuable 1)))))
+                 (list first (raise-continuable 2)))))"# => "((inner . 1) (outer . 2))",
+
     continuation_accepts_multiple_values_from_call_with_values_producer:
         r#"(call-with-values
                (lambda () (call/cc (lambda (escape) (escape 'a 'b))))
@@ -3891,6 +4033,20 @@ r7rs_cases!(control_edges, "" {
 });
 
 r7rs_cases!(port_edges, "" {
+    binary_peek_and_partial_read_preserve_eof:
+        r#"(let* ((in (open-input-bytevector #u8(0 255)))
+                  (first (peek-u8 in)) (data (read-bytevector 3 in)))
+             (and (= first 0) (= (bytevector-length data) 2)
+                  (= (bytevector-u8-ref data 0) 0) (= (bytevector-u8-ref data 1) 255)
+                  (eof-object? (peek-u8 in)) (eof-object? (read-u8 in))
+                  (eof-object? (read-bytevector 1 in))))"# => "#t",
+
+    binary_output_defaults_end_to_length:
+        r#"(let ((out (open-output-bytevector)))
+             (write-u8 0 out)
+             (write-bytevector #u8(1 2 255) out 1)
+             (get-output-bytevector out))"# => "#u8(0 2 255)",
+
     call_with_port_leaves_port_open_during_reusable_escape:
         r#"(let ((in (open-input-string "ab")) (resume #f) (first #f))
                (let ((outcome
@@ -3933,6 +4089,15 @@ r7rs_cases!(port_edges, "" {
 });
 
 r7rs_cases!(reader_edges, "(scheme read)" {
+    named_characters_and_numeric_prefixes:
+        r##"(let ((port (open-input-string "(#\\space #\\newline #\\tab #e#x-A #b101 #e1.25)")))
+               (read port))"## => r#"(#\space #\newline #\tab -10 5 5/4)"#,
+
+    incomplete_list_after_datum_comment_signals_read_error:
+        r#"(guard (condition ((read-error? condition) #t) (else #f))
+             (read (open-input-string "(1 #;2"))
+             #f)"# => "#t",
+
     datum_label_scope_resets_between_reads:
         r#"(let* ((port (open-input-string "(#0=(a) #0#) (#0=(b) #0#)"))
                     (first (read port))
@@ -4045,16 +4210,23 @@ r7rs_cases!(inexact_edges, "(scheme inexact)" {
 });
 
 mod r7rs_diagnostics {
-    use crate::{env::Env, parser::parse_and_eval};
+    use crate::{env::Env, parser::{eval, parse, tokenize}};
+
+    // Both inputs must be readable as a single datum. A reader failure must
+    // never satisfy a diagnostic test for an invalid call or special form.
+    fn evaluate_form(source: &str) -> crate::types::Result {
+        let tokens = tokenize(source.to_string());
+        assert!(!tokens.is_empty(), "empty diagnostic fixture: {source}");
+        let (form, rest) = parse(&tokens)
+            .unwrap_or_else(|error| panic!("could not read {source}: {error}"));
+        assert!(rest.is_empty(), "extra tokens in diagnostic fixture: {source}");
+        eval(&form, Env::standard_env())
+    }
 
     pub(super) fn assert_diagnosed(valid: &str, invalid: &str) {
-        parse_and_eval(valid.to_string(), Env::standard_env())
-            .unwrap_or_else(|error| panic!("valid control {} failed: {:?}", valid, error));
-        assert!(
-            parse_and_eval(invalid.to_string(), Env::standard_env()).is_err(),
-            "Copper accepted {}",
-            invalid
-        );
+        evaluate_form(valid)
+            .unwrap_or_else(|error| panic!("valid control {valid} failed: {error}"));
+        assert!(evaluate_form(invalid).is_err(), "Copper accepted {invalid}");
     }
 
     macro_rules! diagnostic_cases {
@@ -4080,6 +4252,22 @@ mod r7rs_diagnostics {
             r#"(string-ref "x" 0)"# => r#"(string-ref "x" 0.0)"#,
         test_copper_make_string_rejects_negative_length:
             r#"(make-string 0 #\a)"# => r#"(make-string -1 #\a)"#,
+        test_copper_vector_ref_rejects_empty_vector:
+            "(vector-ref '#(a) 0)" => "(vector-ref '#() 0)",
+        test_copper_vector_ref_rejects_negative_index:
+            "(vector-ref '#(a) 0)" => "(vector-ref '#(a) -1)",
+        test_copper_vector_ref_rejects_index_equal_to_length:
+            "(vector-ref '#(a) 0)" => "(vector-ref '#(a) 1)",
+        test_copper_vector_ref_rejects_inexact_index:
+            "(vector-ref '#(a) 0)" => "(vector-ref '#(a) 0.0)",
+        test_copper_vector_ref_rejects_nonnumeric_index:
+            "(vector-ref '#(a) 0)" => "(vector-ref '#(a) 'zero)",
+        test_copper_vector_ref_requires_vector:
+            "(vector-ref '#(a) 0)" => "(vector-ref '(a) 0)",
+        test_copper_vector_ref_rejects_missing_index:
+            "(vector-ref '#(a) 0)" => "(vector-ref '#(a))",
+        test_copper_vector_ref_rejects_extra_argument:
+            "(vector-ref '#(a) 0)" => "(vector-ref '#(a) 0 1)",
         test_copper_vector_copy_rejects_reversed_bounds:
             "(vector-copy (vector 1 2) 1 2)" => "(vector-copy (vector 1 2) 2 1)",
         test_copper_vector_copy_bang_rejects_destination_overflow:
@@ -4985,6 +5173,33 @@ mod r7rs_processes {
     }
 
     #[test]
+    fn test_mutual_tail_calls_in_cond_and_short_circuit_contexts() {
+        assert_isolated_base_boolean(
+            r#"(letrec ((even-step (lambda (n)
+                                      (cond ((zero? n) #t)
+                                            (else (odd-step (- n 1))))))
+                        (odd-step (lambda (n)
+                                    (and (> n 0) (even-step (- n 1))))))
+                 (and (even-step 25000) (not (even-step 25001))))"#,
+            true,
+        );
+    }
+
+    #[test]
+    fn test_recursive_force_memoizes_the_first_completed_result() {
+        assert_isolated_boolean(
+            r#"(import (scheme base) (scheme lazy))
+               (let ((count 0))
+                 (letrec ((p (delay
+                              (begin
+                                (set! count (+ count 1))
+                                (if (= count 1) (+ 1 (force p)) 42)))))
+                   (and (= (force p) 42) (= (force p) 42) (= count 2))))"#,
+            true,
+        );
+    }
+
+    #[test]
     fn test_apply_preserves_proper_tail_calls() {
         assert_isolated_base_boolean(TAIL_PROGRAM, true);
     }
@@ -5087,6 +5302,30 @@ mod r7rs_processes {
                       (equal? entry '("COPPER_R7RS_CONTEXT_PRESENT" . "test-value"))))"#,
             true,
         );
+    }
+
+    #[test]
+    fn test_exit_without_argument_reports_success_and_unwinds() {
+        let directory = TestDirectory::new();
+        let after = directory.0.join("after");
+        run_copper_child(&exit_program("exit", "", &after), ChildExpectation::SuccessExit);
+        assert_eq!(std::fs::read(&after).unwrap(), b"io");
+    }
+
+    #[test]
+    fn test_emergency_exit_without_argument_reports_success_without_unwinding() {
+        let directory = TestDirectory::new();
+        let after = directory.0.join("after");
+        run_copper_child(&exit_program("emergency-exit", "", &after), ChildExpectation::SuccessExit);
+        assert!(std::fs::read(&after).unwrap().is_empty());
+    }
+
+    #[test]
+    fn test_emergency_exit_reports_failure_without_unwinding() {
+        let directory = TestDirectory::new();
+        let after = directory.0.join("after");
+        run_copper_child(&exit_program("emergency-exit", "#f", &after), ChildExpectation::FailureExit);
+        assert!(std::fs::read(&after).unwrap().is_empty());
     }
 
     #[test]
