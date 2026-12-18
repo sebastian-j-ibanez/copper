@@ -8,6 +8,8 @@
 //! standard optional libraries, exact rationals, complex numbers, and NaNs/infinities.
 //! Tests named test_copper_* exercise Copper-specific diagnostics or extensions.
 
+#![cfg(test)]
+
 use crate::types::Expr;
 
 fn evaluate(expression: &str) -> Expr {
